@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #FAF8F5;
+  --color-surface: #FFFFFF;
+  --color-inset: #F3EFEA;
+  --color-ink: #111214;
+  --color-muted: #5C5E63;
+  --color-subtle: #686A70;
+  --color-hairline: #E6E2D8;
+  --color-hairline-strong: #D4CEC2;
+  --color-primary: #111214;
+  --color-on-primary: #FAF8F5;
+  --color-emerald: #0E6B4B;
+  --color-emerald-tint: #EEF5F1;
+
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-headline: "Instrument Serif", Georgia, serif;
+  --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-label: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #FAF8F5;
+    color: #111214;
+    color-scheme: light;
+  }
+}
+
+.assay-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E6E2D8;
+  border-radius: 16px;
+  transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.assay-card:hover {
+  border-color: #D4CEC2;
+}
+
+.assay-inset {
+  background-color: #F3EFEA;
+  border: 1px solid #E6E2D8;
+  border-radius: 12px;
+}
+
+.assay-ledger {
+  background-color: #FFFFFF;
+  border: 1px solid #E6E2D8;
+  border-radius: 14px;
+}
+
+.assay-stamp {
+  background-color: #EEF5F1;
+  border: 1px solid rgba(14, 107, 75, 0.28);
+  color: #0E6B4B;
+}
+
+.assay-input {
+  background-color: #FAF8F5;
+  border: 1px solid #D8D3C7;
+  color: #111214;
+  border-radius: 10px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.assay-input:focus {
+  background-color: #FFFFFF;
+  border-color: #111214;
+  outline: none;
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #111214 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

@@ -1,0 +1,489 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kredo Studio — Platform Verification &amp; Live Share</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="dc1848f713084b71===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#09090B',
+        'on-surface': '#FAFAFA',
+        'surface-container': '#131316',
+        'on-surface-container': '#FAFAFA',
+        'surface-elevated': '#18181B',
+        'on-surface-elevated': '#FAFAFA',
+        'on-surface-muted': '#A1A1AA',
+        'on-surface-subtle': '#71717A',
+        'primary': '#FFFFFF',
+        'on-primary': '#09090B',
+        'secondary': '#18181B',
+        'on-secondary': '#FAFAFA',
+        'verified': '#00E599',
+        'on-verified': '#09090B',
+        'verified-surface': '#0A241B',
+        'outline': '#252529',
+        'outline-subtle': '#202024',
+        'outline-strong': '#36363C',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"JetBrains Mono"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['48px', { lineHeight: '52px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '20px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+        'mono-xs': ['11px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-screen flex flex-col bg-surface text-on-surface">
+
+    <!-- Floating Top Glass Navbar (No Left Sidebar) -->
+    <header class="sticky top-0 z-30 border-b border-outline bg-surface/85 backdrop-blur-md">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin h-16 flex items-center justify-between gap-gutter-md">
+        <!-- Left: Kredo Logo -->
+        <a href="../kredo-landing/KredoLanding.html" class="flex items-center gap-2.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm">
+          <span class="w-8 h-8 rounded-sm bg-surface-elevated border border-outline-strong flex items-center justify-center">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3.5 2.5V13.5M3.5 8L11.5 2.5M6.5 6.2L12 13.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"></path>
+            </svg>
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Kredo</span>
+            <span class="w-1.5 h-1.5 rounded-full bg-verified" aria-hidden="true"></span>
+          </span>
+        </a>
+
+        <!-- Center: Studio Navigation -->
+        <nav aria-label="Studio navigation" class="hidden md:flex items-center gap-gutter-xl">
+          <a href="#studio" class="font-label text-label-lg text-on-surface border-b-2 border-primary py-5" data-design-text-token="label-lg">Studio</a>
+          <a href="#inquiries" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface py-5 transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">Inquiries</a>
+          <a href="#rate-card" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface py-5 transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">Rate Card</a>
+        </nav>
+
+        <!-- Right: View Live Kit + Avatar -->
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <!-- COMPONENT: button-secondary -->
+          <a href="../rohan-verma-media-kit/RohanVermaMediaKit.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-secondary text-on-secondary border border-outline-strong font-label text-label-lg hover:border-on-surface-muted transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span data-design-text-token="label-lg">View Live Kit</span>
+            <span class="material-symbols-outlined text-body-md text-on-surface-muted" aria-hidden="true">arrow_outward</span>
+          </a>
+
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBETn6hdvDzA6F_bzG8MM2F4-l8rQZOSjnbwUODhER0R6ZdZY07hdOoluYJpGVZ6lIOSB9OA7kaIhUvXmu0ko4W5MYlBocRSX2ErpS0eC7FLAiHceiLz1nfjG_9KKD9jaWefXFxvrZutCw8LTZUqQueSIBu7TP38VVl_5cdkI1e-ySiruzDxQPt-L_wgHvrAvNZ1JCXp8vxCla60s8EQSYFI_oOmyr57N_l_m_KKG1Omy7yyW0L" alt="Rohan Verma account" class="w-9 h-9 rounded-full object-cover border border-outline-strong shrink-0" data-stitch-original-src="5d29742be59471fb===../../images/avatar_rohan.jpg">
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main id="studio" class="flex-1 w-full max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-lg md:py-gutter-xl flex flex-col gap-gutter-md">
+
+      <!-- Page Header -->
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-gutter-sm pb-gutter-xs">
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">CREATOR STUDIO · @ROHANFRAMES</span>
+          <h1 class="font-headline text-display-lg-mobile md:text-display-lg text-on-surface" data-design-text-token="display-lg">Platform Verification &amp; Kit Control</h1>
+        </div>
+        <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-verified-surface border border-verified/30 text-verified self-start sm:self-auto">
+          <span class="w-2 h-2 rounded-full bg-verified animate-pulse" aria-hidden="true"></span>
+          <span class="font-mono text-mono-xs uppercase" data-design-text-token="mono-xs">TELEMETRY SYNCED · 4M AGO</span>
+        </span>
+      </div>
+
+      <!-- 1. Top 4-Card KPI Strip -->
+      <section aria-label="Studio KPIs" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+        <!-- KPI 1: Total Reach -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container border border-outline rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">TOTAL REACH</span>
+            <span class="w-2 h-2 rounded-full bg-verified" aria-hidden="true"></span>
+          </div>
+          <p class="font-display text-display-xl-mobile md:text-display-xl text-on-surface tabular-nums" data-design-text-token="display-xl">486.2K</p>
+          <span class="font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">+14.2K LAST 30 DAYS</span>
+        </article>
+
+        <!-- KPI 2: Verified Channels -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container border border-outline rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">VERIFIED CHANNELS</span>
+            <span class="material-symbols-outlined text-body-md text-verified" aria-hidden="true">verified</span>
+          </div>
+          <p id="verified-count" class="font-display text-display-xl-mobile md:text-display-xl text-on-surface tabular-nums" data-design-text-token="display-xl">2 / 3</p>
+          <span class="font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">DISCORD PENDING BIO-CODE</span>
+        </article>
+
+        <!-- KPI 3: Readiness Score with #00E599 Bar -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container border border-outline rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">READINESS SCORE</span>
+            <span class="font-mono text-mono-xs text-verified uppercase" data-design-text-token="mono-xs">BRAND READY</span>
+          </div>
+          <p class="font-display text-display-xl-mobile md:text-display-xl text-on-surface tabular-nums" data-design-text-token="display-xl">88%</p>
+          <div class="w-full h-2 rounded-full bg-surface-elevated overflow-hidden">
+            <div class="h-full rounded-full bg-verified w-[88%]"></div>
+          </div>
+        </article>
+
+        <!-- KPI 4: Active Inquiries -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container border border-outline rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">ACTIVE INQUIRIES</span>
+            <span class="material-symbols-outlined text-body-md text-on-surface-muted" aria-hidden="true">inbox</span>
+          </div>
+          <p class="font-display text-display-xl-mobile md:text-display-xl text-on-surface tabular-nums" data-design-text-token="display-xl">4</p>
+          <span class="font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">2 NEW BRIEFS · ₹1.32L PIPELINE</span>
+        </article>
+      </section>
+
+      <!-- 2. Prominent Bio-Code Verification Banner -->
+      <section aria-label="Bio-Code Verification Banner" class="bg-surface-container border border-outline rounded-lg p-gutter-lg flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-xs max-w-xl">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-verified" aria-hidden="true"></span>
+            <span class="font-mono text-mono-xs text-verified uppercase" data-design-text-token="mono-xs">60-SECOND BIO-CODE VERIFICATION</span>
+          </div>
+          <h2 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Your unique ownership token</h2>
+          <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">
+            Paste this code anywhere in your channel bio, click Verify Ownership on the card below, and remove it right after confirmation.
+          </p>
+        </div>
+
+        <div class="bg-surface-elevated border border-outline-strong rounded-md px-gutter-lg py-gutter-md flex flex-col sm:flex-row sm:items-center gap-gutter-md shrink-0">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">ACTIVE KF-CODE</span>
+            <span id="bio-code-value" class="font-display text-display-lg-mobile md:text-display-lg text-on-surface tabular-nums tracking-tight" data-design-text-token="display-lg">KF-7X9M2P4Q</span>
+          </div>
+
+          <!-- COMPONENT: button-primary -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" id="copy-biocode-btn" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90 active:scale-[0.98] transition-opacity duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shrink-0">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">content_copy</span>
+            <span data-design-text-token="label-lg">Copy</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. Bottom Grid: 3 Platform Connection Cards (8 cols) + Compact Live Share Card (4 cols) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch">
+
+        <!-- Left 8 cols: 3 Platform Connection Cards -->
+        <section aria-label="Platform Connections" class="lg:col-span-8 grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+
+          <!-- YouTube Connection Card -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container border border-outline rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-md">
+              <header class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-9 h-9 rounded-md bg-surface-elevated border border-outline-subtle flex items-center justify-center shrink-0">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M21.58 7.19C21.35 6.33 20.67 5.65 19.81 5.42C18.25 5 12 5 12 5C12 5 5.75 5 4.19 5.42C3.33 5.65 2.65 6.33 2.42 7.19C2 8.75 2 12 2 12C2 12 2 15.25 2.42 16.81C2.65 17.67 3.33 18.35 4.19 18.58C5.75 19 12 19 12 19C12 19 18.25 19 19.81 18.58C20.67 18.35 21.35 17.67 21.58 16.81C22 15.25 22 12 22 12C22 12 22 8.75 21.58 7.19Z" stroke="#FAFAFA" stroke-width="1.75"></path>
+                      <path d="M10 15L15 12L10 9V15Z" fill="#FAFAFA"></path>
+                    </svg>
+                  </span>
+                  <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">YouTube</h3>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-verified-surface border border-verified/30 text-verified">
+                  <span class="w-1.5 h-1.5 rounded-full bg-verified animate-pulse" aria-hidden="true"></span>
+                  <span class="font-mono text-mono-xs uppercase" data-design-text-token="mono-xs">LIVE</span>
+                </span>
+              </header>
+
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="handle-yt" class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">CHANNEL HANDLE</label>
+                <input id="handle-yt" type="text" value="@rohanframes" class="w-full rounded bg-surface-elevated border border-outline-subtle px-3 py-2 font-mono text-mono-md text-on-surface focus:border-primary focus:ring-0">
+              </div>
+
+              <div class="flex items-center justify-between text-on-surface-muted">
+                <span class="font-mono text-mono-xs" data-design-text-token="mono-xs">248K SUBS</span>
+                <span class="font-mono text-mono-xs" data-design-text-token="mono-xs">92K AVG</span>
+              </div>
+            </div>
+
+            <button type="button" data-verify-btn class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-secondary text-on-secondary border border-outline-strong font-label text-label-lg hover:border-on-surface-muted transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-body-md text-verified" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="label-lg">Verify Ownership</span>
+            </button>
+          </article>
+
+          <!-- Instagram Connection Card -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container border border-outline rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-md">
+              <header class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-9 h-9 rounded-md bg-surface-elevated border border-outline-subtle flex items-center justify-center shrink-0">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <rect x="3" y="3" width="18" height="18" rx="5" stroke="#FAFAFA" stroke-width="1.75"></rect>
+                      <circle cx="12" cy="12" r="4" stroke="#FAFAFA" stroke-width="1.75"></circle>
+                      <circle cx="17.5" cy="6.5" r="1" fill="#FAFAFA"></circle>
+                    </svg>
+                  </span>
+                  <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Instagram</h3>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-verified-surface border border-verified/30 text-verified">
+                  <span class="w-1.5 h-1.5 rounded-full bg-verified animate-pulse" aria-hidden="true"></span>
+                  <span class="font-mono text-mono-xs uppercase" data-design-text-token="mono-xs">LIVE</span>
+                </span>
+              </header>
+
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="handle-ig" class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">CREATOR HANDLE</label>
+                <input id="handle-ig" type="text" value="@rohan.frames" class="w-full rounded bg-surface-elevated border border-outline-subtle px-3 py-2 font-mono text-mono-md text-on-surface focus:border-primary focus:ring-0">
+              </div>
+
+              <div class="flex items-center justify-between text-on-surface-muted">
+                <span class="font-mono text-mono-xs" data-design-text-token="mono-xs">214K FOLLOWERS</span>
+                <span class="font-mono text-mono-xs" data-design-text-token="mono-xs">5.8% ENG</span>
+              </div>
+            </div>
+
+            <button type="button" data-verify-btn class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-secondary text-on-secondary border border-outline-strong font-label text-label-lg hover:border-on-surface-muted transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-body-md text-verified" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="label-lg">Verify Ownership</span>
+            </button>
+          </article>
+
+          <!-- Discord Connection Card (Pending State) -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container border border-outline rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-md">
+              <header class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-9 h-9 rounded-md bg-surface-elevated border border-outline-subtle flex items-center justify-center shrink-0">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M18.5 6.5C17.2 5.9 15.8 5.5 14.3 5.2L13.8 6.3C12.6 6.1 11.4 6.1 10.2 6.3L9.7 5.2C8.2 5.5 6.8 5.9 5.5 6.5C3.5 9.5 2.9 12.4 3.2 15.3C4.8 16.5 6.4 17.2 8 17.7L8.9 16.4C8.1 16.1 7.4 15.7 6.8 15.2M17.2 15.2C16.6 15.7 15.9 16.1 15.1 16.4L16 17.7C17.6 17.2 19.2 16.5 20.8 15.3C21.1 12.4 20.5 9.5 18.5 6.5Z" stroke="#FAFAFA" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+                      <circle cx="9.2" cy="12" r="1.2" fill="#FAFAFA"></circle>
+                      <circle cx="14.8" cy="12" r="1.2" fill="#FAFAFA"></circle>
+                    </svg>
+                  </span>
+                  <h3 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Discord</h3>
+                </div>
+                <span id="discord-status-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-elevated border border-outline-subtle text-on-surface-muted">
+                  <span class="w-1.5 h-1.5 rounded-full bg-on-surface-muted" aria-hidden="true"></span>
+                  <span class="font-mono text-mono-xs uppercase" data-design-text-token="mono-xs">PENDING</span>
+                </span>
+              </header>
+
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="handle-dc" class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">SERVER INVITE / NAME</label>
+                <input id="handle-dc" type="text" value="Frames Studio" class="w-full rounded bg-surface-elevated border border-outline-subtle px-3 py-2 font-mono text-mono-md text-on-surface focus:border-primary focus:ring-0">
+              </div>
+
+              <div class="flex items-center justify-between text-on-surface-muted">
+                <span class="font-mono text-mono-xs" data-design-text-token="mono-xs">24.2K MEMBERS</span>
+                <span class="font-mono text-mono-xs" data-design-text-token="mono-xs">1,420 ONLINE</span>
+              </div>
+            </div>
+
+            <button type="button" id="verify-discord-btn" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90 active:scale-[0.98] transition-opacity duration-state-change ease-state-change">
+              <span data-design-text-token="label-lg">Verify Ownership</span>
+            </button>
+          </article>
+
+        </section>
+
+        <!-- Right 4 cols: Compact Live Share Card -->
+        <aside aria-label="Live Share Controls" class="lg:col-span-4 bg-surface-container border border-outline rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-md">
+            <header class="flex items-center justify-between gap-2">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">PUBLIC DISTRIBUTION</span>
+                <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Live Share</h2>
+              </div>
+              <span class="w-2 h-2 rounded-full bg-verified" aria-hidden="true"></span>
+            </header>
+
+            <!-- URL + QR Code Row -->
+            <div class="bg-surface-elevated border border-outline-subtle rounded-md p-gutter-md flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">PUBLIC KIT URL</span>
+                <span class="font-mono text-mono-sm text-on-surface truncate" data-design-text-token="mono-sm">kredo.so/p/rohanframes</span>
+                <div class="flex items-center gap-gutter-xs pt-1">
+                  <button type="button" id="copy-link-btn" class="px-3 py-1.5 rounded-sm bg-surface border border-outline-strong font-mono text-mono-xs text-on-surface hover:border-on-surface-muted transition-colors duration-state-change ease-state-change">
+                    <span data-design-text-token="mono-xs">Copy Link</span>
+                  </button>
+                  <button type="button" class="px-3 py-1.5 rounded-sm bg-surface border border-outline-strong font-mono text-mono-xs text-on-surface-muted hover:text-on-surface transition-colors duration-state-change ease-state-change">
+                    <span data-design-text-token="mono-xs">Download PDF</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Crisp Minimal SVG QR Code -->
+              <div class="w-16 h-16 p-1.5 rounded-sm bg-primary shrink-0 flex items-center justify-center" aria-label="QR Code for kredo.so/p/rohanframes">
+                <svg viewBox="0 0 24 24" class="w-full h-full" fill="none" aria-hidden="true">
+                  <rect x="2" y="2" width="7" height="7" stroke="#09090B" stroke-width="2"></rect>
+                  <rect x="4.5" y="4.5" width="2" height="2" fill="#09090B"></rect>
+                  <rect x="15" y="2" width="7" height="7" stroke="#09090B" stroke-width="2"></rect>
+                  <rect x="17.5" y="4.5" width="2" height="2" fill="#09090B"></rect>
+                  <rect x="2" y="15" width="7" height="7" stroke="#09090B" stroke-width="2"></rect>
+                  <rect x="4.5" y="17.5" width="2" height="2" fill="#09090B"></rect>
+                  <rect x="11" y="3" width="2" height="2" fill="#09090B"></rect>
+                  <rect x="11" y="7" width="2" height="4" fill="#09090B"></rect>
+                  <rect x="3" y="11" width="4" height="2" fill="#09090B"></rect>
+                  <rect x="9" y="11" width="4" height="2" fill="#09090B"></rect>
+                  <rect x="15" y="11" width="2" height="2" fill="#09090B"></rect>
+                  <rect x="19" y="11" width="3" height="2" fill="#09090B"></rect>
+                  <rect x="11" y="15" width="2" height="2" fill="#09090B"></rect>
+                  <rect x="15" y="15" width="3" height="3" fill="#09090B"></rect>
+                  <rect x="20" y="15" width="2" height="4" fill="#09090B"></rect>
+                  <rect x="11" y="19" width="4" height="3" fill="#09090B"></rect>
+                  <rect x="17" y="20" width="5" height="2" fill="#09090B"></rect>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Publish & Discovery Toggles -->
+          <div class="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-outline-subtle">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-col">
+                <span class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Publish Public Kit</span>
+                <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Accessible at /p/rohanframes</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" aria-label="Publish Public Kit" data-toggle-switch class="w-11 h-6 rounded-full bg-verified p-0.5 flex items-center justify-end transition-colors duration-state-change ease-state-change shrink-0">
+                <span class="w-5 h-5 rounded-full bg-on-verified"></span>
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-col">
+                <span class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Brand Discovery</span>
+                <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">List in Kredo verified directory</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" aria-label="Brand Discovery" data-toggle-switch class="w-11 h-6 rounded-full bg-verified p-0.5 flex items-center justify-end transition-colors duration-state-change ease-state-change shrink-0">
+                <span class="w-5 h-5 rounded-full bg-on-verified"></span>
+              </button>
+            </div>
+          </div>
+        </aside>
+
+      </div>
+
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      const copyBiocodeBtn = document.getElementById('copy-biocode-btn');
+      if (copyBiocodeBtn) {
+        copyBiocodeBtn.addEventListener('click', function () {
+          const label = copyBiocodeBtn.querySelector('span[data-design-text-token]');
+          if (label) {
+            label.textContent = 'Copied';
+            setTimeout(function () { label.textContent = 'Copy'; }, 1500);
+          }
+        });
+      }
+
+      const copyLinkBtn = document.getElementById('copy-link-btn');
+      if (copyLinkBtn) {
+        copyLinkBtn.addEventListener('click', function () {
+          const label = copyLinkBtn.querySelector('span[data-design-text-token]');
+          if (label) {
+            label.textContent = 'Copied';
+            setTimeout(function () { label.textContent = 'Copy Link'; }, 1500);
+          }
+        });
+      }
+
+      const verifyDiscordBtn = document.getElementById('verify-discord-btn');
+      const discordPill = document.getElementById('discord-status-pill');
+      const verifiedCount = document.getElementById('verified-count');
+      if (verifyDiscordBtn && discordPill) {
+        verifyDiscordBtn.addEventListener('click', function () {
+          discordPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-verified-surface border border-verified/30 text-verified';
+          discordPill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-verified animate-pulse" aria-hidden="true"></span><span class="font-mono text-mono-xs uppercase" data-design-text-token="mono-xs">LIVE</span>';
+          verifyDiscordBtn.className = 'w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-secondary text-on-secondary border border-outline-strong font-label text-label-lg hover:border-on-surface-muted transition-colors duration-state-change ease-state-change';
+          verifyDiscordBtn.innerHTML = '<span class="material-symbols-outlined text-body-md text-verified" aria-hidden="true">check_circle</span><span data-design-text-token="label-lg">Verified</span>';
+          if (verifiedCount) verifiedCount.textContent = '3 / 3';
+        });
+      }
+
+      const switches = document.querySelectorAll('[data-toggle-switch]');
+      switches.forEach(function (sw) {
+        sw.addEventListener('click', function () {
+          const checked = sw.getAttribute('aria-checked') === 'true';
+          const next = !checked;
+          sw.setAttribute('aria-checked', String(next));
+          if (next) {
+            sw.className = 'w-11 h-6 rounded-full bg-verified p-0.5 flex items-center justify-end transition-colors duration-state-change ease-state-change shrink-0';
+            sw.firstElementChild.className = 'w-5 h-5 rounded-full bg-on-verified';
+          } else {
+            sw.className = 'w-11 h-6 rounded-full bg-surface-elevated border border-outline-strong p-0.5 flex items-center justify-start transition-colors duration-state-change ease-state-change shrink-0';
+            sw.firstElementChild.className = 'w-5 h-5 rounded-full bg-on-surface-muted';
+          }
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,56 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // =========================================================================
+    // SECURITY HELPER FUNCTIONS
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Validates that the uploaded payload is strictly JPEG, PNG, or WebP
+    // and does not exceed the 5 MB file size limit
+    function isValidImage() {
+      return request.resource.contentType.matches('image/(jpeg|png|webp)')
+        && request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    // =========================================================================
+    // CREATOR PROFILE PHOTOS
+    // Path: /profiles/{uid}/{fileName}
+    // =========================================================================
+    match /profiles/{uid}/{fileName} {
+      // 1. Direct storage reads are restricted strictly to the asset owner
+      allow read: if isOwner(uid);
+
+      // 2. Creators can upload and overwrite only within their own UID path,
+      // with verified image types (JPEG, PNG, WebP) and <= 5MB size limit
+      allow create, update: if isOwner(uid) && isValidImage();
+
+      // 3. Creators can delete only their own uploaded images
+      allow delete: if isOwner(uid);
+    }
+
+    // =========================================================================
+    // CREATOR PORTFOLIO IMAGES
+    // Path: /portfolio/{uid}/{portfolioId}/{fileName}
+    // =========================================================================
+    match /portfolio/{uid}/{portfolioId}/{fileName} {
+      // 1. Direct storage reads are restricted strictly to the asset owner
+      allow read: if isOwner(uid);
+
+      // 2. Creators can upload and overwrite only within their own UID path,
+      // with verified image types (JPEG, PNG, WebP) and <= 5MB size limit
+      allow create, update: if isOwner(uid) && isValidImage();
+
+      // 3. Creators can delete only their own uploaded images
+      allow delete: if isOwner(uid);
+    }
+  }
+}

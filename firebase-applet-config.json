@@ -1,0 +1,13 @@
+{
+    "projectId":  "kredo-prod",
+    "appId":  "1:831651135106:web:2bddbfba27e634776fbe9b",
+    "databaseURL":  "https://kredo-prod-default-rtdb.firebaseio.com",
+    "storageBucket":  "kredo-prod.firebasestorage.app",
+    "apiKey":  "AIzaSyBrcNr2PEMSDPeHGpZPaldMShHa7_kXwI4",
+    "authDomain":  "kredo-prod.firebaseapp.com",
+    "messagingSenderId":  "831651135106",
+    "measurementId":  "G-TF04KWBB4V",
+    "projectNumber":  "831651135106",
+    "version":  "2",
+    "firestoreDatabaseId":  "default"
+}

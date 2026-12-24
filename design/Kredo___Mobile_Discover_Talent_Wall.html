@@ -1,0 +1,327 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kredo — Discover Verified Creators</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="dc1848f713084b71===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#09090B',
+        'on-surface': '#FAFAFA',
+        'surface-container': '#131316',
+        'on-surface-container': '#FAFAFA',
+        'surface-elevated': '#18181B',
+        'on-surface-elevated': '#FAFAFA',
+        'on-surface-muted': '#A1A1AA',
+        'on-surface-subtle': '#71717A',
+        'primary': '#FFFFFF',
+        'on-primary': '#09090B',
+        'secondary': '#18181B',
+        'on-secondary': '#FAFAFA',
+        'verified': '#00E599',
+        'on-verified': '#09090B',
+        'verified-surface': '#0A241B',
+        'outline': '#252529',
+        'outline-subtle': '#202024',
+        'outline-strong': '#36363C',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"JetBrains Mono"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['48px', { lineHeight: '52px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '20px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+        'mono-xs': ['11px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-screen flex flex-col bg-surface text-on-surface overflow-x-hidden">
+
+    <!-- Top Floating Glass Bar -->
+    <header class="sticky top-0 z-30 border-b border-outline bg-surface/85 backdrop-blur-md">
+      <div class="px-gutter-md h-14 flex items-center justify-between gap-gutter-sm">
+        <a href="../kredo-landing/KredoLanding.html" class="flex items-center gap-2 shrink-0">
+          <span class="w-7 h-7 rounded-sm bg-surface-elevated border border-outline-strong flex items-center justify-center">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3.5 2.5V13.5M3.5 8L11.5 2.5M6.5 6.2L12 13.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"></path>
+            </svg>
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Kredo</span>
+            <span class="w-1.5 h-1.5 rounded-full bg-verified" aria-hidden="true"></span>
+          </span>
+        </a>
+
+        <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">DISCOVER TALENT</span>
+      </div>
+    </header>
+
+    <!-- Single-Column Bento Talent Wall -->
+    <main class="flex-1 px-gutter-md pt-gutter-md pb-24 flex flex-col gap-gutter-md">
+
+      <!-- Search + Niche Filter Bento Block -->
+      <section aria-label="Filter Verified Creators" class="flex flex-col gap-gutter-sm">
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 class="font-headline text-display-lg-mobile text-on-surface" data-design-text-token="display-lg-mobile">Verified Talent Wall</h1>
+          <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Live API-verified Indian &amp; global creators ready for brand briefs.</p>
+        </div>
+
+        <div class="relative">
+          <span class="material-symbols-outlined text-body-md text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true">search</span>
+          <input type="search" aria-label="Search creators by handle or niche" placeholder="Search handle, niche, or city..." class="w-full rounded bg-surface-container border border-outline pl-9 pr-3 py-2.5 font-body text-body-sm text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:ring-0">
+        </div>
+
+        <!-- Wrapping Niche Filter Chips -->
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Niche filters">
+          <button type="button" class="px-3 py-1 rounded-full bg-primary text-on-primary font-mono text-mono-xs" data-filter="all">
+            <span data-design-text-token="mono-xs">ALL (3)</span>
+          </button>
+          <button type="button" class="px-3 py-1 rounded-full bg-surface-container border border-outline text-on-surface-muted font-mono text-mono-xs" data-filter="tech">
+            <span data-design-text-token="mono-xs">TECH</span>
+          </button>
+          <button type="button" class="px-3 py-1 rounded-full bg-surface-container border border-outline text-on-surface-muted font-mono text-mono-xs" data-filter="filmmaking">
+            <span data-design-text-token="mono-xs">FILMMAKING</span>
+          </button>
+          <button type="button" class="px-3 py-1 rounded-full bg-surface-container border border-outline text-on-surface-muted font-mono text-mono-xs" data-filter="f1">
+            <span data-design-text-token="mono-xs">F1</span>
+          </button>
+          <button type="button" class="px-3 py-1 rounded-full bg-surface-container border border-outline text-on-surface-muted font-mono text-mono-xs" data-filter="design">
+            <span data-design-text-token="mono-xs">DESIGN</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Creator Card 1: Rohan Verma -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container border border-outline rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBETn6hdvDzA6F_bzG8MM2F4-l8rQZOSjnbwUODhER0R6ZdZY07hdOoluYJpGVZ6lIOSB9OA7kaIhUvXmu0ko4W5MYlBocRSX2ErpS0eC7FLAiHceiLz1nfjG_9KKD9jaWefXFxvrZutCw8LTZUqQueSIBu7TP38VVl_5cdkI1e-ySiruzDxQPt-L_wgHvrAvNZ1JCXp8vxCla60s8EQSYFI_oOmyr57N_l_m_KKG1Omy7yyW0L" alt="Rohan Verma portrait" class="w-12 h-12 rounded-md object-cover border border-outline-strong shrink-0" data-stitch-original-src="5d29742be59471fb===../../images/avatar_rohan.jpg">
+            <div class="flex flex-col min-w-0">
+              <h2 class="font-headline text-headline-md text-on-surface truncate" data-design-text-token="headline-md">Rohan Verma</h2>
+              <span class="font-mono text-mono-xs text-on-surface-muted truncate" data-design-text-token="mono-xs">@rohanframes · Bengaluru, IN</span>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-verified-surface border border-verified/30 text-verified shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-verified animate-pulse" aria-hidden="true"></span>
+            <span class="font-mono text-mono-xs uppercase" data-design-text-token="mono-xs">LIVE</span>
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="px-2 py-0.5 rounded-full bg-surface-elevated border border-outline-subtle font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">Tech</span>
+          <span class="px-2 py-0.5 rounded-full bg-surface-elevated border border-outline-subtle font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">Filmmaking</span>
+          <span class="px-2 py-0.5 rounded-full bg-surface-elevated border border-outline-subtle font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">F1</span>
+        </div>
+
+        <!-- 2x2 KPI Grid -->
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-2.5 flex flex-col gap-0.5">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">REACH</span>
+            <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">486.2K</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-2.5 flex flex-col gap-0.5">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">AVG ENG.</span>
+            <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">6.1%</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-2.5 flex flex-col gap-0.5">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">FROM</span>
+            <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">₹25,000</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-2.5 flex flex-col gap-0.5">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">CHANNELS</span>
+            <span class="font-mono text-mono-md text-verified tabular-nums" data-design-text-token="mono-md">3/3 Verified</span>
+          </div>
+        </div>
+
+        <a href="../rohan-verma-media-kit-mobile/RohanVermaMediaKitMobile.html" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-secondary text-on-secondary border border-outline-strong font-label text-label-lg">
+          <span data-design-text-token="label-lg">View Verified Kit</span>
+          <span class="material-symbols-outlined text-body-sm text-on-surface-muted" aria-hidden="true">arrow_outward</span>
+        </a>
+      </article>
+
+      <!-- Creator Card 2: Ananya Rao -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container border border-outline rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDWYkQZlEBRs39mgSRJvtyXRcuI2YyGu2KnNouB90VRnX80T2IawhqSo9d0JHc3AqWQwh_jDESX93jQQoTGznpAZBFO4c3UcFQZDF6yPsk1LeISehmEokClzW42VOSj_H8tu2pcrmMM7FlAR2BvRbc7xBnkP_MJtjayH2N_tdF4cCvsmbVtCHUrvmmY6cwEEzuWTvSZ2w0mdMt8vjRdpA_5B4-xNOlqPZNTDGYXNjCV-0m5a4d4" alt="Ananya Rao portrait" class="w-12 h-12 rounded-md object-cover border border-outline-strong shrink-0" data-stitch-original-src="3b56385778d7502a===../../images/avatar_ananya.jpg">
+            <div class="flex flex-col min-w-0">
+              <h2 class="font-headline text-headline-md text-on-surface truncate" data-design-text-token="headline-md">Ananya Rao</h2>
+              <span class="font-mono text-mono-xs text-on-surface-muted truncate" data-design-text-token="mono-xs">@ananyabuilds · Mumbai, IN</span>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-verified-surface border border-verified/30 text-verified shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-verified animate-pulse" aria-hidden="true"></span>
+            <span class="font-mono text-mono-xs uppercase" data-design-text-token="mono-xs">LIVE</span>
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="px-2 py-0.5 rounded-full bg-surface-elevated border border-outline-subtle font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">Design</span>
+          <span class="px-2 py-0.5 rounded-full bg-surface-elevated border border-outline-subtle font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">Tech</span>
+        </div>
+
+        <!-- 2x2 KPI Grid -->
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-2.5 flex flex-col gap-0.5">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">REACH</span>
+            <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">312.8K</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-2.5 flex flex-col gap-0.5">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">AVG ENG.</span>
+            <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">7.4%</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-2.5 flex flex-col gap-0.5">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">FROM</span>
+            <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">₹32,000</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-2.5 flex flex-col gap-0.5">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">CHANNELS</span>
+            <span class="font-mono text-mono-md text-verified tabular-nums" data-design-text-token="mono-md">2/2 Verified</span>
+          </div>
+        </div>
+
+        <a href="#ananya-kit" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-secondary text-on-secondary border border-outline-strong font-label text-label-lg">
+          <span data-design-text-token="label-lg">View Verified Kit</span>
+          <span class="material-symbols-outlined text-body-sm text-on-surface-muted" aria-hidden="true">arrow_outward</span>
+        </a>
+      </article>
+
+      <!-- Creator Card 3: Kabir Mehta -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container border border-outline rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBq_a4HNfrjev02Fr5IlNitdl05G-ITNP1_SAjtq3XlSwfa0ElzIH3-5oXHxpm3ROe1QrS1YrqmO8cWibS0C21ppD_dVlSytIwIr5L5S0D5MW4oh62pt2RSGpgGsh5DHyQ4YAZukTUHy4uInS6HdeCvbkNcjIayYwDNBUENPdIY3W2_X3qAC7sqKK3PDtzhwZajHnYxRtiXJ2g28FGi4KLh1wpaYn2BkmDaAx_DrTKt3G4-505t" alt="Kabir Mehta portrait" class="w-12 h-12 rounded-md object-cover border border-outline-strong shrink-0" data-stitch-original-src="c8431547463b984e===../../images/avatar_kabir.jpg">
+            <div class="flex flex-col min-w-0">
+              <h2 class="font-headline text-headline-md text-on-surface truncate" data-design-text-token="headline-md">Kabir Mehta</h2>
+              <span class="font-mono text-mono-xs text-on-surface-muted truncate" data-design-text-token="mono-xs">@kabirf1 · Delhi NCR, IN</span>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-verified-surface border border-verified/30 text-verified shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-verified animate-pulse" aria-hidden="true"></span>
+            <span class="font-mono text-mono-xs uppercase" data-design-text-token="mono-xs">LIVE</span>
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="px-2 py-0.5 rounded-full bg-surface-elevated border border-outline-subtle font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">F1</span>
+          <span class="px-2 py-0.5 rounded-full bg-surface-elevated border border-outline-subtle font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">Filmmaking</span>
+        </div>
+
+        <!-- 2x2 KPI Grid -->
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-2.5 flex flex-col gap-0.5">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">REACH</span>
+            <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">198.5K</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-2.5 flex flex-col gap-0.5">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">AVG ENG.</span>
+            <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">5.9%</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-2.5 flex flex-col gap-0.5">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">FROM</span>
+            <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">₹18,000</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-2.5 flex flex-col gap-0.5">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">CHANNELS</span>
+            <span class="font-mono text-mono-md text-verified tabular-nums" data-design-text-token="mono-md">3/3 Verified</span>
+          </div>
+        </div>
+
+        <a href="#kabir-kit" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-secondary text-on-secondary border border-outline-strong font-label text-label-lg">
+          <span data-design-text-token="label-lg">View Verified Kit</span>
+          <span class="material-symbols-outlined text-body-sm text-on-surface-muted" aria-hidden="true">arrow_outward</span>
+        </a>
+      </article>
+
+    </main>
+
+    <!-- Sleek Frosted-Glass Sticky Bottom Bar -->
+    <footer class="fixed bottom-0 inset-x-0 z-40 border-t border-outline bg-surface/85 backdrop-blur-md px-gutter-md py-3">
+      <div class="grid grid-cols-2 gap-gutter-sm">
+        <button type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded bg-secondary text-on-secondary border border-outline-strong font-label text-label-lg">
+          <span class="material-symbols-outlined text-body-md text-on-surface-muted" aria-hidden="true">download</span>
+          <span data-design-text-token="label-lg">Export List</span>
+        </button>
+
+        <button type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg">
+          <span data-design-text-token="label-lg">Post a Brief</span>
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+
+</body></html>

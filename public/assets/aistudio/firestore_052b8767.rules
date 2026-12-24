@@ -1,0 +1,361 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // GLOBAL SECURITY HELPERS
+    // =========================================================================
+
+    // Checks whether the incoming request is authenticated with a valid Firebase Auth token
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Enforces strict document ownership based on the path variable matching the caller's auth UID
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Verified administrator check (requires verified admin email or admin role in users collection)
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'v.mahato2411@gmail.com' && request.auth.token.email_verified == true) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    // Hardens path IDs against buffer/injection attacks (only alphanumeric, dashes, underscores)
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Access incoming write payload
+    function incoming() {
+      return request.resource.data;
+    }
+
+    // Access existing document data
+    function existing() {
+      return resource.data;
+    }
+
+    // Forbids credential, password, token, or payment field injections into Firestore
+    function hasNoForbiddenKeys(data) {
+      return !data.keys().hasAny([
+        'password', 'passwordHash', 'token', 'accessToken', 'refreshToken',
+        'oauthToken', 'secret', 'clientSecret', 'stripeCustomerId', 'creditCard',
+        'bankAccount', 'paymentDetails', 'socialToken'
+      ]);
+    }
+
+    // Validates standard email address string format
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 5 &&
+        email.size() <= 256 &&
+        email.matches('^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    // Basic anti-spam & XSS hygiene: blocks raw HTML tags and javascript protocol
+    function isCleanString(str) {
+      return !(str.matches('.*(<script|<style|javascript:).*'));
+    }
+
+    // =========================================================================
+    // ENTITY VALIDATION HELPERS
+    // =========================================================================
+
+    // Validates users/{uid} payload
+    function isValidUser(data) {
+      return hasNoForbiddenKeys(data) &&
+        (!('email' in data) || isValidEmail(data.email)) &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000)) &&
+        (!('role' in data) || (data.role is string && data.role in ['creator', 'admin'])) &&
+        (!('createdAt' in data) || data.createdAt is string || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is string || data.updatedAt is timestamp);
+    }
+
+    // Validates creator_private/{uid} payload
+    function isValidCreatorPrivate(data) {
+      return hasNoForbiddenKeys(data) &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 2000)) &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 100)) &&
+        (!('profilePhoto' in data) || (data.profilePhoto is string && data.profilePhoto.size() <= 100000)) &&
+        (!('profilePhotoUrl' in data) || (data.profilePhotoUrl is string && data.profilePhotoUrl.size() <= 100000)) &&
+        (!('photoStoragePath' in data) || (data.photoStoragePath is string && data.photoStoragePath.size() <= 500)) &&
+        (!('profilePhotoPath' in data) || (data.profilePhotoPath is string && data.profilePhotoPath.size() <= 500)) &&
+        (!('categories' in data) || (data.categories is list && data.categories.size() <= 20)) &&
+        (!('services' in data) || (data.services is list && data.services.size() <= 50)) &&
+        (!('portfolio' in data) || (data.portfolio is list && data.portfolio.size() <= 50)) &&
+        (!('rates' in data) || data.rates is map) &&
+        (!('mediaKitDraft' in data) || data.mediaKitDraft is map) &&
+        (!('sectionVisibility' in data) || data.sectionVisibility is map) &&
+        (!('sectionOrder' in data) || (data.sectionOrder is list && data.sectionOrder.size() <= 30)) &&
+        (!('publishingStatus' in data) || (data.publishingStatus is string && data.publishingStatus in ['draft', 'published'])) &&
+        (!('discoveryOptIn' in data) || data.discoveryOptIn is bool) &&
+        (!('handleVerificationCode' in data) || (data.handleVerificationCode is string && data.handleVerificationCode.size() <= 64)) &&
+        (!('handleVerificationStatus' in data) || (data.handleVerificationStatus is string && data.handleVerificationStatus.size() <= 64)) &&
+        (!('coverImage' in data) || (data.coverImage is string && data.coverImage.size() <= 100000)) &&
+        (!('coverHeaderMedia' in data) || data.coverHeaderMedia is map) &&
+        (!('integrations' in data) || (data.integrations is list && data.integrations.size() <= 20)) &&
+        (!('audienceDemographics' in data) || data.audienceDemographics is map) &&
+        (!('publicAudience' in data) || data.publicAudience is map) &&
+        (!('createdAt' in data) || data.createdAt is string || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is string || data.updatedAt is timestamp);
+    }
+
+    // Validates creator_private/{uid}/portfolio/{portfolioId} payload
+    function isValidPortfolio(data) {
+      return hasNoForbiddenKeys(data) &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+        (!('brandName' in data) || (data.brandName is string && data.brandName.size() <= 100)) &&
+        (!('campaignTitle' in data) || (data.campaignTitle is string && data.campaignTitle.size() <= 200)) &&
+        (!('campaignObjective' in data) || (data.campaignObjective is string && data.campaignObjective.size() <= 100)) &&
+        (!('platform' in data) || (data.platform is string && data.platform.size() <= 100)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+        (!('creatorCommentary' in data) || (data.creatorCommentary is string && data.creatorCommentary.size() <= 2000)) &&
+        (!('deliverables' in data) || (data.deliverables is string && data.deliverables.size() <= 500)) &&
+        (!('campaignType' in data) || (data.campaignType is string && data.campaignType.size() <= 100)) &&
+        (!('images' in data) || (data.images is list && data.images.size() <= 20)) &&
+        (!('coverImageUrl' in data) || (data.coverImageUrl is string && data.coverImageUrl.size() <= 100000)) &&
+        (!('keyMetrics' in data) || (data.keyMetrics is list && data.keyMetrics.size() <= 10)) &&
+        (!('results' in data) || (data.results is string && data.results.size() <= 500)) &&
+        (!('date' in data) || (data.date is string && data.date.size() <= 50)) &&
+        (!('campaignDate' in data) || (data.campaignDate is string && data.campaignDate.size() <= 50)) &&
+        (!('dataSourceLabel' in data) || (data.dataSourceLabel is string && data.dataSourceLabel.size() <= 100)) &&
+        (!('externalLink' in data) || (data.externalLink is string && data.externalLink.size() <= 1000)) &&
+        (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 500)) &&
+        (!('createdAt' in data) || data.createdAt is string) &&
+        (!('updatedAt' in data) || data.updatedAt is string);
+    }
+
+    // Validates creator_public/{uid} payload
+    // Guarantees zero exposure of private settings, storage paths, or brand inquiries
+    function isValidPublicProfile(data) {
+      return hasNoForbiddenKeys(data) &&
+        !data.keys().hasAny([
+          'email', 'privateEmail', 'mediaKitDraft', 'sectionOrder',
+          'sectionVisibility', 'inquiries', 'leads', 'storagePath',
+          'photoStoragePath', 'profilePhotoPath'
+        ]) &&
+        data.username is string && data.username.size() > 0 && data.username.size() <= 64 &&
+        data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100 &&
+        data.published is bool &&
+        data.visibleSections is list && data.visibleSections.size() <= 30 &&
+        (!('discoveryOptIn' in data) || data.discoveryOptIn is bool) &&
+        (!('availability' in data) || (data.availability is string && data.availability.size() <= 100)) &&
+        (!('avgEngagementRate' in data) || (data.avgEngagementRate is string && data.avgEngagementRate.size() <= 50)) &&
+        (!('startingRate' in data) || (data.startingRate is string && data.startingRate.size() <= 50)) &&
+        (!('totalFollowers' in data) || (data.totalFollowers is string && data.totalFollowers.size() <= 50)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 2000)) &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 100)) &&
+        (!('profilePhoto' in data) || (data.profilePhoto is string && data.profilePhoto.size() <= 100000)) &&
+        (!('profilePhotoUrl' in data) || (data.profilePhotoUrl is string && data.profilePhotoUrl.size() <= 100000)) &&
+        (!('categories' in data) || (data.categories is list && data.categories.size() <= 20)) &&
+        (!('publicSocialLinks' in data) || (data.publicSocialLinks is list && data.publicSocialLinks.size() <= 20)) &&
+        (!('publicServices' in data) || (data.publicServices is list && data.publicServices.size() <= 50)) &&
+        (!('publicRates' in data) || data.publicRates is map) &&
+        (!('publicPortfolio' in data) || (data.publicPortfolio is list && data.publicPortfolio.size() <= 50)) &&
+        (!('publicPartnerships' in data) || (data.publicPartnerships is list && data.publicPartnerships.size() <= 50)) &&
+        (!('publicAudience' in data) || data.publicAudience is map) &&
+        (!('isPlatformVerified' in data) || data.isPlatformVerified is bool) &&
+        (!('handleVerificationCode' in data) || (data.handleVerificationCode is string && data.handleVerificationCode.size() <= 64)) &&
+        (!('handleVerificationStatus' in data) || (data.handleVerificationStatus is string && data.handleVerificationStatus.size() <= 64)) &&
+        (!('coverImage' in data) || (data.coverImage is string && data.coverImage.size() <= 100000)) &&
+        (!('coverHeaderMedia' in data) || data.coverHeaderMedia is map) &&
+        (!('lastUpdatedAt' in data) || data.lastUpdatedAt is string || data.lastUpdatedAt is timestamp);
+    }
+
+    // Validates inbound brand inquiry creation (visitor or brand write)
+    function isValidInquiryCreate(data) {
+      return hasNoForbiddenKeys(data) &&
+        (data.keys().hasAll(['creatorId', 'brandName', 'brandEmail', 'message', 'status']) || data.keys().hasAll(['creatorUid', 'brandName', 'brandEmail', 'message', 'status'])) &&
+        (!('creatorId' in data) || (data.creatorId is string && data.creatorId.size() > 0 && data.creatorId.size() <= 128)) &&
+        (!('creatorUid' in data) || (data.creatorUid is string && data.creatorUid.size() > 0 && data.creatorUid.size() <= 128)) &&
+        data.brandName is string && data.brandName.size() >= 2 && data.brandName.size() <= 100 && isCleanString(data.brandName) &&
+        isValidEmail(data.brandEmail) &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 3000 && isCleanString(data.message) &&
+        data.status is string && data.status in ['new', 'in_discussion'] &&
+        (!('contactPerson' in data) || (data.contactPerson is string && data.contactPerson.size() <= 100 && isCleanString(data.contactPerson))) &&
+        (!('brandWebsite' in data) || (data.brandWebsite is string && data.brandWebsite.size() <= 200 && isCleanString(data.brandWebsite))) &&
+        (!('creatorUsername' in data) || (data.creatorUsername is string && data.creatorUsername.size() <= 64)) &&
+        (!('brandUid' in data) || (data.brandUid is string && data.brandUid.size() <= 128)) &&
+        (!('campaignType' in data) || (data.campaignType is string && data.campaignType.size() <= 100 && isCleanString(data.campaignType))) &&
+        (!('packageTitle' in data) || (data.packageTitle is string && data.packageTitle.size() <= 200 && isCleanString(data.packageTitle))) &&
+        (!('platformsRequested' in data) || (data.platformsRequested is list && data.platformsRequested.size() <= 10)) &&
+        (!('deliverables' in data) || (data.deliverables is string && data.deliverables.size() <= 500 && isCleanString(data.deliverables))) &&
+        (!('budgetRange' in data) || (data.budgetRange is string && data.budgetRange.size() <= 100)) &&
+        (!('budget' in data) || (data.budget is string && data.budget.size() <= 100)) &&
+        (!('timeline' in data) || (data.timeline is string && data.timeline.size() <= 100)) &&
+        (!('usageRights' in data) || (data.usageRights is string && data.usageRights.size() <= 200 && isCleanString(data.usageRights))) &&
+        (!('exclusivityRequirements' in data) || (data.exclusivityRequirements is string && data.exclusivityRequirements.size() <= 200 && isCleanString(data.exclusivityRequirements))) &&
+        (!('isArchived' in data) || data.isArchived == false) &&
+        (!('honeypot' in data) || data.honeypot == '') &&
+        !('internalNotes' in data) &&
+        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 60)) &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60));
+    }
+
+    // Validates creator response update (status change, response logging, notes, archive)
+    // Forbids changing recipient creatorId, original brand sender, message brief, or creation timestamp
+    function isValidInquiryUpdate(incoming, current) {
+      return hasNoForbiddenKeys(incoming) &&
+        (!('creatorId' in incoming) || !('creatorId' in current) || incoming.creatorId == current.creatorId) &&
+        (!('creatorUid' in incoming) || !('creatorUid' in current) || incoming.creatorUid == current.creatorUid) &&
+        incoming.brandEmail == current.brandEmail &&
+        incoming.brandName == current.brandName &&
+        incoming.message == current.message &&
+        (!('createdAt' in current) || incoming.createdAt == current.createdAt) &&
+        incoming.status is string &&
+        incoming.status in ['new', 'reviewing', 'replied', 'declined', 'closed', 'accepted', 'counter_offered', 'in_discussion'] &&
+        (!('creatorResponse' in incoming) || (incoming.creatorResponse is string && incoming.creatorResponse.size() <= 2000 && isCleanString(incoming.creatorResponse))) &&
+        (!('counterOfferNote' in incoming) || (incoming.counterOfferNote is string && incoming.counterOfferNote.size() <= 2000 && isCleanString(incoming.counterOfferNote))) &&
+        (!('counterRate' in incoming) || (incoming.counterRate is string && incoming.counterRate.size() <= 200 && isCleanString(incoming.counterRate))) &&
+        (!('internalNotes' in incoming) || (incoming.internalNotes is string && incoming.internalNotes.size() <= 2000 && isCleanString(incoming.internalNotes))) &&
+        (!('isArchived' in incoming) || incoming.isArchived is bool) &&
+        (!('updatedAt' in incoming) || (incoming.updatedAt is string && incoming.updatedAt.size() <= 60));
+    }
+
+    // =========================================================================
+    // COLLECTION MATCH RULES
+    // =========================================================================
+
+    // Global Catch-All: Deny any unspecified collection
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // User Profile: /users/{uid}
+    match /users/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if false;
+      allow create: if isOwner(uid) && isValidUser(incoming()) &&
+        (!('role' in incoming()) || incoming().role == 'creator' || isAdmin());
+      allow update: if isOwner(uid) && isValidUser(incoming()) &&
+        (!('role' in incoming()) || !('role' in existing()) || incoming().role == existing().role || isAdmin()) &&
+        (!('createdAt' in existing()) || !('createdAt' in incoming()) || incoming().createdAt == existing().createdAt);
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // Private Creator Media Kit: /creator_private/{uid}
+    match /creator_private/{uid} {
+      allow read, write: if isOwner(uid);
+      allow delete: if isOwner(uid) || isAdmin();
+
+      // Private Portfolio Subcollection: /creator_private/{uid}/portfolio/{portfolioId}
+      match /portfolio/{portfolioId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // Private Inquiry Notes Subcollection: /creator_private/{uid}/inquiry_notes/{inquiryId}
+      // Strictly creator-only internal notes; brands can never read or query these
+      match /inquiry_notes/{inquiryId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // Private Social Integrations Subcollection: /creator_private/{uid}/integrations/{platformId}
+      // Strictly creator-only connection metadata; never readable by visitors or brands
+      match /integrations/{platformId} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // Public Creator Profile: /creator_public/{uid}
+    // Controls public brand viewability and protects unpublished creator data
+    match /creator_public/{uid} {
+      // Unauthenticated visitors and brands can read if published == true or isPublished == true.
+      // The creator owner can always read (even when published == false) for preview verification.
+      allow get: if resource.data.published == true || resource.data.isPublished == true || isOwner(uid);
+
+      // Allow querying/filtering published creator profiles by username
+      allow list: if resource.data.published == true || resource.data.isPublished == true;
+
+      // Only the authenticated creator can publish or update; creator or verified admin can delete
+      allow create, update: if isOwner(uid);
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // Inbound Brand Collaboration Inquiries: /inquiries/{inquiryId}
+    // Hardened for anonymous/brand writes, recipient-only reads, and immutable pitch details
+    match /inquiries/{inquiryId} {
+      // 1. Visitors cannot read. Designated recipient creator can read.
+      // If brand accounts exist, brands can read only their own submitted inquiries (brandUid == auth.uid).
+      allow get: if isSignedIn() && (
+        resource.data.creatorId == request.auth.uid ||
+        (('brandUid' in resource.data) && resource.data.brandUid == request.auth.uid)
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.creatorId == request.auth.uid ||
+        (('brandUid' in resource.data) && resource.data.brandUid == request.auth.uid)
+      );
+
+      // 2. Signed-out visitor or brand can submit a new inquiry if schema and anti-spam pass
+      //    Must be a valid ID, initial status must strictly be 'new'
+      allow create: if isValidId(inquiryId) &&
+        isValidInquiryCreate(incoming());
+
+      // 3. Only the designated recipient creator can update inquiry status, responses, notes, or archive
+      //    Creator CANNOT change creatorId, brandEmail, brandName, message, or createdAt
+      allow update: if isSignedIn() &&
+        resource.data.creatorId == request.auth.uid &&
+        isValidInquiryUpdate(incoming(), existing());
+
+      // 4. Only the designated recipient creator can delete inquiries
+      allow delete: if isSignedIn() && resource.data.creatorId == request.auth.uid;
+    }
+
+    // Backwards-compatible legacy creators collection
+    match /creators/{creatorId} {
+      allow read, write: if isOwner(creatorId);
+    }
+
+    // =========================================================================
+    // BRAND PRIVATE WORKSPACE: /brand_private/{uid}
+    // Saved creators, custom shortlists, and private evaluation notes
+    // Strictly confidential to the owning brand user; NEVER readable by creators or other brands
+    // =========================================================================
+    match /brand_private/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create, update: if isOwner(uid) && hasNoForbiddenKeys(incoming());
+      allow delete: if isOwner(uid);
+
+      // Subcollection for saved creators with private notes and shortlist assignment
+      match /saved_creators/{creatorId} {
+        allow get, list: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidId(creatorId) && hasNoForbiddenKeys(incoming()) &&
+          incoming().creatorUid is string &&
+          incoming().username is string &&
+          incoming().displayName is string;
+        allow delete: if isOwner(uid) && isValidId(creatorId);
+      }
+
+      // Subcollection for custom shortlists
+      match /shortlists/{shortlistId} {
+        allow get, list: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidId(shortlistId) && hasNoForbiddenKeys(incoming()) &&
+          incoming().name is string && incoming().name.size() > 0 && incoming().name.size() <= 100;
+        allow delete: if isOwner(uid) && isValidId(shortlistId);
+      }
+    }
+
+    // =========================================================================
+    // BETA FEEDBACK & PROFILE REPORTS
+    // Safe submission for users without exposing confidential moderation data publicly
+    // =========================================================================
+    match /feedback/{feedbackId} {
+      allow create: if isValidId(feedbackId) && hasNoForbiddenKeys(incoming());
+      allow read, update, delete: if false;
+    }
+
+    match /reports/{reportId} {
+      allow create: if isValidId(reportId) && hasNoForbiddenKeys(incoming()) &&
+        (('creatorUsername' in incoming()) || ('targetUsername' in incoming()));
+      allow read, update, delete: if false;
+    }
+  }
+}

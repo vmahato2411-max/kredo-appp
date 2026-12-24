@@ -1,0 +1,2848 @@
+# Kredo — Core Backend, Firebase Auth & Bio-Code Verification Logic Pack
+All 13 files below are self-contained with zero broken relative imports, zero old UI, and zero mock data.
+Install these files at their exact paths and wire the existing Kredo Carbon Bento UI to them without altering the UI design.
+
+---
+## FILE: `firebase-applet-config.json`
+```json
+{
+  "projectId": "phonic-graph-nn2tx",
+  "appId": "1:911966633150:web:710f9a67eb831aeb5e72ef",
+  "apiKey": "AIzaSyCa4snw8sW_s0piXt6VlJgA96n4qcvkVZM",
+  "authDomain": "phonic-graph-nn2tx.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-kitfoliobrandrea-19b0410b-bc40-43e1-903a-4b27db15640f",
+  "storageBucket": "phonic-graph-nn2tx.firebasestorage.app",
+  "messagingSenderId": "911966633150",
+  "measurementId": "",
+  "oAuthClientId": "911966633150-hgt7nn68rtpllrpbitkg96l6l5gi67nq.apps.googleusercontent.com",
+  "recaptchaSiteKey": ""
+}
+```
+
+---
+## FILE: `firestore.rules`
+```text
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // GLOBAL SECURITY HELPERS
+    // =========================================================================
+
+    // Checks whether the incoming request is authenticated with a valid Firebase Auth token
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Enforces strict document ownership based on the path variable matching the caller's auth UID
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Hardens path IDs against buffer/injection attacks (only alphanumeric, dashes, underscores)
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Access incoming write payload
+    function incoming() {
+      return request.resource.data;
+    }
+
+    // Access existing document data
+    function existing() {
+      return resource.data;
+    }
+
+    // Forbids credential, password, token, or payment field injections into Firestore
+    function hasNoForbiddenKeys(data) {
+      return !data.keys().hasAny([
+        'password', 'passwordHash', 'token', 'accessToken', 'refreshToken',
+        'oauthToken', 'secret', 'clientSecret', 'stripeCustomerId', 'creditCard',
+        'bankAccount', 'paymentDetails', 'socialToken'
+      ]);
+    }
+
+    // Validates standard email address string format
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 5 &&
+        email.size() <= 256 &&
+        email.matches('^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    // Basic anti-spam & XSS hygiene: blocks raw HTML tags and javascript protocol
+    function isCleanString(str) {
+      return !(str.matches('.*(<script|<style|javascript:).*'));
+    }
+
+    // =========================================================================
+    // ENTITY VALIDATION HELPERS
+    // =========================================================================
+
+    // Validates users/{uid} payload
+    function isValidUser(data) {
+      return hasNoForbiddenKeys(data) &&
+        (!('email' in data) || isValidEmail(data.email)) &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000)) &&
+        (!('role' in data) || (data.role is string && data.role in ['creator', 'admin'])) &&
+        (!('createdAt' in data) || data.createdAt is string || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is string || data.updatedAt is timestamp);
+    }
+
+    // Validates creator_private/{uid} payload
+    function isValidCreatorPrivate(data) {
+      return hasNoForbiddenKeys(data) &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 2000)) &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 100)) &&
+        (!('profilePhoto' in data) || (data.profilePhoto is string && data.profilePhoto.size() <= 100000)) &&
+        (!('profilePhotoUrl' in data) || (data.profilePhotoUrl is string && data.profilePhotoUrl.size() <= 100000)) &&
+        (!('photoStoragePath' in data) || (data.photoStoragePath is string && data.photoStoragePath.size() <= 500)) &&
+        (!('profilePhotoPath' in data) || (data.profilePhotoPath is string && data.profilePhotoPath.size() <= 500)) &&
+        (!('categories' in data) || (data.categories is list && data.categories.size() <= 20)) &&
+        (!('services' in data) || (data.services is list && data.services.size() <= 50)) &&
+        (!('portfolio' in data) || (data.portfolio is list && data.portfolio.size() <= 50)) &&
+        (!('rates' in data) || data.rates is map) &&
+        (!('mediaKitDraft' in data) || data.mediaKitDraft is map) &&
+        (!('sectionVisibility' in data) || data.sectionVisibility is map) &&
+        (!('sectionOrder' in data) || (data.sectionOrder is list && data.sectionOrder.size() <= 30)) &&
+        (!('publishingStatus' in data) || (data.publishingStatus is string && data.publishingStatus in ['draft', 'published'])) &&
+        (!('discoveryOptIn' in data) || data.discoveryOptIn is bool) &&
+        (!('handleVerificationCode' in data) || (data.handleVerificationCode is string && data.handleVerificationCode.size() <= 64)) &&
+        (!('handleVerificationStatus' in data) || (data.handleVerificationStatus is string && data.handleVerificationStatus.size() <= 64)) &&
+        (!('coverImage' in data) || (data.coverImage is string && data.coverImage.size() <= 100000)) &&
+        (!('coverHeaderMedia' in data) || data.coverHeaderMedia is map) &&
+        (!('integrations' in data) || (data.integrations is list && data.integrations.size() <= 20)) &&
+        (!('audienceDemographics' in data) || data.audienceDemographics is map) &&
+        (!('publicAudience' in data) || data.publicAudience is map) &&
+        (!('createdAt' in data) || data.createdAt is string || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is string || data.updatedAt is timestamp);
+    }
+
+    // Validates creator_private/{uid}/portfolio/{portfolioId} payload
+    function isValidPortfolio(data) {
+      return hasNoForbiddenKeys(data) &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+        (!('brandName' in data) || (data.brandName is string && data.brandName.size() <= 100)) &&
+        (!('campaignTitle' in data) || (data.campaignTitle is string && data.campaignTitle.size() <= 200)) &&
+        (!('campaignObjective' in data) || (data.campaignObjective is string && data.campaignObjective.size() <= 100)) &&
+        (!('platform' in data) || (data.platform is string && data.platform.size() <= 100)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+        (!('creatorCommentary' in data) || (data.creatorCommentary is string && data.creatorCommentary.size() <= 2000)) &&
+        (!('deliverables' in data) || (data.deliverables is string && data.deliverables.size() <= 500)) &&
+        (!('campaignType' in data) || (data.campaignType is string && data.campaignType.size() <= 100)) &&
+        (!('images' in data) || (data.images is list && data.images.size() <= 20)) &&
+        (!('coverImageUrl' in data) || (data.coverImageUrl is string && data.coverImageUrl.size() <= 100000)) &&
+        (!('keyMetrics' in data) || (data.keyMetrics is list && data.keyMetrics.size() <= 10)) &&
+        (!('results' in data) || (data.results is string && data.results.size() <= 500)) &&
+        (!('date' in data) || (data.date is string && data.date.size() <= 50)) &&
+        (!('campaignDate' in data) || (data.campaignDate is string && data.campaignDate.size() <= 50)) &&
+        (!('dataSourceLabel' in data) || (data.dataSourceLabel is string && data.dataSourceLabel.size() <= 100)) &&
+        (!('externalLink' in data) || (data.externalLink is string && data.externalLink.size() <= 1000)) &&
+        (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 500)) &&
+        (!('createdAt' in data) || data.createdAt is string) &&
+        (!('updatedAt' in data) || data.updatedAt is string);
+    }
+
+    // Validates creator_public/{uid} payload
+    // Guarantees zero exposure of private settings, storage paths, or brand inquiries
+    function isValidPublicProfile(data) {
+      return hasNoForbiddenKeys(data) &&
+        !data.keys().hasAny([
+          'email', 'privateEmail', 'mediaKitDraft', 'sectionOrder',
+          'sectionVisibility', 'inquiries', 'leads', 'storagePath',
+          'photoStoragePath', 'profilePhotoPath'
+        ]) &&
+        data.username is string && data.username.size() > 0 && data.username.size() <= 64 &&
+        data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100 &&
+        data.published is bool &&
+        data.visibleSections is list && data.visibleSections.size() <= 30 &&
+        (!('discoveryOptIn' in data) || data.discoveryOptIn is bool) &&
+        (!('availability' in data) || (data.availability is string && data.availability.size() <= 100)) &&
+        (!('avgEngagementRate' in data) || (data.avgEngagementRate is string && data.avgEngagementRate.size() <= 50)) &&
+        (!('startingRate' in data) || (data.startingRate is string && data.startingRate.size() <= 50)) &&
+        (!('totalFollowers' in data) || (data.totalFollowers is string && data.totalFollowers.size() <= 50)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 2000)) &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 100)) &&
+        (!('profilePhoto' in data) || (data.profilePhoto is string && data.profilePhoto.size() <= 100000)) &&
+        (!('profilePhotoUrl' in data) || (data.profilePhotoUrl is string && data.profilePhotoUrl.size() <= 100000)) &&
+        (!('categories' in data) || (data.categories is list && data.categories.size() <= 20)) &&
+        (!('publicSocialLinks' in data) || (data.publicSocialLinks is list && data.publicSocialLinks.size() <= 20)) &&
+        (!('publicServices' in data) || (data.publicServices is list && data.publicServices.size() <= 50)) &&
+        (!('publicRates' in data) || data.publicRates is map) &&
+        (!('publicPortfolio' in data) || (data.publicPortfolio is list && data.publicPortfolio.size() <= 50)) &&
+        (!('publicPartnerships' in data) || (data.publicPartnerships is list && data.publicPartnerships.size() <= 50)) &&
+        (!('publicAudience' in data) || data.publicAudience is map) &&
+        (!('isPlatformVerified' in data) || data.isPlatformVerified is bool) &&
+        (!('handleVerificationCode' in data) || (data.handleVerificationCode is string && data.handleVerificationCode.size() <= 64)) &&
+        (!('handleVerificationStatus' in data) || (data.handleVerificationStatus is string && data.handleVerificationStatus.size() <= 64)) &&
+        (!('coverImage' in data) || (data.coverImage is string && data.coverImage.size() <= 100000)) &&
+        (!('coverHeaderMedia' in data) || data.coverHeaderMedia is map) &&
+        (!('lastUpdatedAt' in data) || data.lastUpdatedAt is string || data.lastUpdatedAt is timestamp);
+    }
+
+    // Validates inbound brand inquiry creation (visitor or brand write)
+    function isValidInquiryCreate(data) {
+      return hasNoForbiddenKeys(data) &&
+        (data.keys().hasAll(['creatorId', 'brandName', 'brandEmail', 'message', 'status']) || data.keys().hasAll(['creatorUid', 'brandName', 'brandEmail', 'message', 'status'])) &&
+        (!('creatorId' in data) || (data.creatorId is string && data.creatorId.size() > 0 && data.creatorId.size() <= 128)) &&
+        (!('creatorUid' in data) || (data.creatorUid is string && data.creatorUid.size() > 0 && data.creatorUid.size() <= 128)) &&
+        data.brandName is string && data.brandName.size() >= 2 && data.brandName.size() <= 100 && isCleanString(data.brandName) &&
+        isValidEmail(data.brandEmail) &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 3000 && isCleanString(data.message) &&
+        data.status is string && data.status in ['new', 'in_discussion'] &&
+        (!('contactPerson' in data) || (data.contactPerson is string && data.contactPerson.size() <= 100 && isCleanString(data.contactPerson))) &&
+        (!('brandWebsite' in data) || (data.brandWebsite is string && data.brandWebsite.size() <= 200 && isCleanString(data.brandWebsite))) &&
+        (!('creatorUsername' in data) || (data.creatorUsername is string && data.creatorUsername.size() <= 64)) &&
+        (!('brandUid' in data) || (data.brandUid is string && data.brandUid.size() <= 128)) &&
+        (!('campaignType' in data) || (data.campaignType is string && data.campaignType.size() <= 100 && isCleanString(data.campaignType))) &&
+        (!('packageTitle' in data) || (data.packageTitle is string && data.packageTitle.size() <= 200 && isCleanString(data.packageTitle))) &&
+        (!('platformsRequested' in data) || (data.platformsRequested is list && data.platformsRequested.size() <= 10)) &&
+        (!('deliverables' in data) || (data.deliverables is string && data.deliverables.size() <= 500 && isCleanString(data.deliverables))) &&
+        (!('budgetRange' in data) || (data.budgetRange is string && data.budgetRange.size() <= 100)) &&
+        (!('budget' in data) || (data.budget is string && data.budget.size() <= 100)) &&
+        (!('timeline' in data) || (data.timeline is string && data.timeline.size() <= 100)) &&
+        (!('usageRights' in data) || (data.usageRights is string && data.usageRights.size() <= 200 && isCleanString(data.usageRights))) &&
+        (!('exclusivityRequirements' in data) || (data.exclusivityRequirements is string && data.exclusivityRequirements.size() <= 200 && isCleanString(data.exclusivityRequirements))) &&
+        (!('isArchived' in data) || data.isArchived == false) &&
+        (!('honeypot' in data) || data.honeypot == '') &&
+        !('internalNotes' in data) &&
+        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 60)) &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60));
+    }
+
+    // Validates creator response update (status change, response logging, notes, archive)
+    // Forbids changing recipient creatorId, original brand sender, message brief, or creation timestamp
+    function isValidInquiryUpdate(incoming, current) {
+      return hasNoForbiddenKeys(incoming) &&
+        (!('creatorId' in incoming) || !('creatorId' in current) || incoming.creatorId == current.creatorId) &&
+        (!('creatorUid' in incoming) || !('creatorUid' in current) || incoming.creatorUid == current.creatorUid) &&
+        incoming.brandEmail == current.brandEmail &&
+        incoming.brandName == current.brandName &&
+        incoming.message == current.message &&
+        (!('createdAt' in current) || incoming.createdAt == current.createdAt) &&
+        incoming.status is string &&
+        incoming.status in ['new', 'reviewing', 'replied', 'declined', 'closed', 'accepted', 'counter_offered', 'in_discussion'] &&
+        (!('creatorResponse' in incoming) || (incoming.creatorResponse is string && incoming.creatorResponse.size() <= 2000 && isCleanString(incoming.creatorResponse))) &&
+        (!('counterOfferNote' in incoming) || (incoming.counterOfferNote is string && incoming.counterOfferNote.size() <= 2000 && isCleanString(incoming.counterOfferNote))) &&
+        (!('counterRate' in incoming) || (incoming.counterRate is string && incoming.counterRate.size() <= 200 && isCleanString(incoming.counterRate))) &&
+        (!('internalNotes' in incoming) || (incoming.internalNotes is string && incoming.internalNotes.size() <= 2000 && isCleanString(incoming.internalNotes))) &&
+        (!('isArchived' in incoming) || incoming.isArchived is bool) &&
+        (!('updatedAt' in incoming) || (incoming.updatedAt is string && incoming.updatedAt.size() <= 60));
+    }
+
+    // =========================================================================
+    // COLLECTION MATCH RULES
+    // =========================================================================
+
+    // Global Catch-All: Deny any unspecified collection
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // User Profile: /users/{uid}
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) && isValidUser(incoming());
+      allow update: if isOwner(uid) && isValidUser(incoming()) &&
+        (!('createdAt' in existing()) || !('createdAt' in incoming()) || incoming().createdAt == existing().createdAt);
+      allow delete: if isOwner(uid);
+    }
+
+    // Private Creator Media Kit: /creator_private/{uid}
+    match /creator_private/{uid} {
+      allow read, write: if isOwner(uid);
+
+      // Private Portfolio Subcollection: /creator_private/{uid}/portfolio/{portfolioId}
+      match /portfolio/{portfolioId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // Private Inquiry Notes Subcollection: /creator_private/{uid}/inquiry_notes/{inquiryId}
+      // Strictly creator-only internal notes; brands can never read or query these
+      match /inquiry_notes/{inquiryId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // Private Social Integrations Subcollection: /creator_private/{uid}/integrations/{platformId}
+      // Strictly creator-only connection metadata; never readable by visitors or brands
+      match /integrations/{platformId} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // Public Creator Profile: /creator_public/{uid}
+    // Controls public brand viewability and protects unpublished creator data
+    match /creator_public/{uid} {
+      // Unauthenticated visitors and brands can read if published == true or isPublished == true.
+      // The creator owner can always read (even when published == false) for preview verification.
+      allow get: if resource.data.published == true || resource.data.isPublished == true || isOwner(uid);
+
+      // Allow querying/filtering published creator profiles by username
+      allow list: if resource.data.published == true || resource.data.isPublished == true;
+
+      // Only the authenticated creator can publish, update, or delete their public profile
+      allow create, update, delete: if isOwner(uid);
+    }
+
+    // Inbound Brand Collaboration Inquiries: /inquiries/{inquiryId}
+    // Hardened for anonymous/brand writes, recipient-only reads, and immutable pitch details
+    match /inquiries/{inquiryId} {
+      // 1. Visitors cannot read. Designated recipient creator can read.
+      // If brand accounts exist, brands can read only their own submitted inquiries (brandUid == auth.uid).
+      allow get: if isSignedIn() && (
+        resource.data.creatorId == request.auth.uid ||
+        (('brandUid' in resource.data) && resource.data.brandUid == request.auth.uid)
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.creatorId == request.auth.uid ||
+        (('brandUid' in resource.data) && resource.data.brandUid == request.auth.uid)
+      );
+
+      // 2. Signed-out visitor or brand can submit a new inquiry if schema and anti-spam pass
+      //    Must be a valid ID, initial status must strictly be 'new'
+      allow create: if isValidId(inquiryId) &&
+        isValidInquiryCreate(incoming());
+
+      // 3. Only the designated recipient creator can update inquiry status, responses, notes, or archive
+      //    Creator CANNOT change creatorId, brandEmail, brandName, message, or createdAt
+      allow update: if isSignedIn() &&
+        resource.data.creatorId == request.auth.uid &&
+        isValidInquiryUpdate(incoming(), existing());
+
+      // 4. Only the designated recipient creator can delete inquiries
+      allow delete: if isSignedIn() && resource.data.creatorId == request.auth.uid;
+    }
+
+    // Backwards-compatible legacy creators collection
+    match /creators/{creatorId} {
+      allow read, write: if isOwner(creatorId);
+    }
+
+    // =========================================================================
+    // BRAND PRIVATE WORKSPACE: /brand_private/{uid}
+    // Saved creators, custom shortlists, and private evaluation notes
+    // Strictly confidential to the owning brand user; NEVER readable by creators or other brands
+    // =========================================================================
+    match /brand_private/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create, update: if isOwner(uid) && hasNoForbiddenKeys(incoming());
+      allow delete: if isOwner(uid);
+
+      // Subcollection for saved creators with private notes and shortlist assignment
+      match /saved_creators/{creatorId} {
+        allow get, list: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidId(creatorId) && hasNoForbiddenKeys(incoming()) &&
+          incoming().creatorUid is string &&
+          incoming().username is string &&
+          incoming().displayName is string;
+        allow delete: if isOwner(uid) && isValidId(creatorId);
+      }
+
+      // Subcollection for custom shortlists
+      match /shortlists/{shortlistId} {
+        allow get, list: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidId(shortlistId) && hasNoForbiddenKeys(incoming()) &&
+          incoming().name is string && incoming().name.size() > 0 && incoming().name.size() <= 100;
+        allow delete: if isOwner(uid) && isValidId(shortlistId);
+      }
+    }
+
+    // =========================================================================
+    // BETA FEEDBACK & PROFILE REPORTS
+    // Safe submission for users without exposing confidential moderation data publicly
+    // =========================================================================
+    match /feedback/{feedbackId} {
+      allow create: if isValidId(feedbackId) && hasNoForbiddenKeys(incoming());
+      allow read, update, delete: if false;
+    }
+
+    match /reports/{reportId} {
+      allow create: if isValidId(reportId) && hasNoForbiddenKeys(incoming()) &&
+        (('creatorUsername' in incoming()) || ('targetUsername' in incoming()));
+      allow read, update, delete: if false;
+    }
+  }
+}
+
+```
+
+---
+## FILE: `firestore.indexes.json`
+```json
+{
+  "indexes": [
+    {
+      "collectionGroup": "creator_public",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "published", "order": "ASCENDING" },
+        { "fieldPath": "discoveryOptIn", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "creator_public",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "username", "order": "ASCENDING" },
+        { "fieldPath": "published", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "inquiries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "creatorId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "inquiries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "creatorId", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "inquiries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "brandUid", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}
+
+```
+
+---
+## FILE: `storage.rules`
+```text
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // =========================================================================
+    // SECURITY HELPER FUNCTIONS
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Validates that the uploaded payload is strictly JPEG, PNG, or WebP
+    // and does not exceed the 5 MB file size limit
+    function isValidImage() {
+      return request.resource.contentType.matches('image/(jpeg|png|webp)')
+        && request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    // =========================================================================
+    // CREATOR PROFILE PHOTOS
+    // Path: /profiles/{uid}/{fileName}
+    // =========================================================================
+    match /profiles/{uid}/{fileName} {
+      // 1. Direct storage reads are restricted strictly to the asset owner
+      allow read: if isOwner(uid);
+
+      // 2. Creators can upload and overwrite only within their own UID path,
+      // with verified image types (JPEG, PNG, WebP) and <= 5MB size limit
+      allow create, update: if isOwner(uid) && isValidImage();
+
+      // 3. Creators can delete only their own uploaded images
+      allow delete: if isOwner(uid);
+    }
+
+    // =========================================================================
+    // CREATOR PORTFOLIO IMAGES
+    // Path: /portfolio/{uid}/{portfolioId}/{fileName}
+    // =========================================================================
+    match /portfolio/{uid}/{portfolioId}/{fileName} {
+      // 1. Direct storage reads are restricted strictly to the asset owner
+      allow read: if isOwner(uid);
+
+      // 2. Creators can upload and overwrite only within their own UID path,
+      // with verified image types (JPEG, PNG, WebP) and <= 5MB size limit
+      allow create, update: if isOwner(uid) && isValidImage();
+
+      // 3. Creators can delete only their own uploaded images
+      allow delete: if isOwner(uid);
+    }
+  }
+}
+
+```
+
+---
+## FILE: `src/types.ts`
+```ts
+export type AppRoute =
+  | '/'
+  | '/onboarding'
+  | '/dashboard'
+  | '/discover'
+  | '/brand/saved'
+  | '/inquiries'
+  | '/media-kit/edit'
+  | '/media-kit/preview'
+  | '/portfolio'
+  | '/integrations'
+  | '/settings'
+  | '/early-access'
+  | '/login'
+  | '/signin'
+  | '/signup'
+  | '/admin/diagnostics'
+  | '/privacy'
+  | '/terms'
+  | '/contact'
+  | '/help'
+  | '/maintenance'
+  | `/p/${string}`
+  | `/profile/${string}`
+  | `/discover/profile/${string}`;
+
+export type CoverMediaType = 'photo' | 'video' | 'gradient';
+export type CoverHeightMode = 'standard' | 'cinematic';
+export type CoverPosition = 'center' | 'top' | 'bottom';
+
+export interface CoverHeaderMedia {
+  type: CoverMediaType;
+  sourceUrl?: string;
+  presetId?: string;
+  heightMode?: CoverHeightMode;
+  position?: CoverPosition;
+  overlayOpacity?: number;
+  altText?: string;
+}
+
+export interface PublicSocialPlatform {
+  platform: string;
+  handle: string;
+  label: string;
+  url?: string;
+  channelUrl?: string;
+  followers?: string;
+  subscribers?: string;
+  engagement?: string;
+  avgViews?: string;
+  reach?: string;
+  period?: string;
+  lastSynced?: string;
+  lastSyncedAt?: string;
+  sourceLabel?: string;
+  isVerified?: boolean;
+  isPlatformVerified?: boolean;
+  bioCodeVerified?: boolean;
+  ownershipStatus?: 'unverified' | 'public_stats' | 'ownership_verified' | 'indeterminate' | string;
+  verificationState?: 'unverified' | 'public_stats' | 'ownership_verified' | 'indeterminate' | string;
+  verificationVersion?: number;
+  verifiedHandle?: string;
+  verifiedUid?: string;
+  verifiedAt?: string;
+  ownerUid?: string;
+  isDemo?: boolean;
+  verificationMethod?: 'youtube_api_v3' | 'video_proof' | 'creator-provided' | string;
+  proofVideoUrl?: string;
+  proofVideoType?: 'base64' | 'external' | string;
+  proofSubmittedAt?: string;
+  channelTitle?: string;
+  videoCount?: number | string;
+  totalViews?: string;
+  inviteCode?: string;
+  serverName?: string;
+  guildDescription?: string;
+  serverIconUrl?: string;
+  totalMembers?: number;
+  onlineMembers?: number;
+}
+
+export interface PublicAudienceData {
+  topLocations?: { name: string; percentage: number }[];
+  ageRanges?: { label: string; percentage: number }[];
+  genderDistribution?: { label: string; percentage: number }[];
+  languages?: string[];
+  interests?: string[];
+}
+
+export interface CreatorPublicDoc {
+  uid: string;
+  username: string;
+  displayName: string;
+  profilePhoto: string;
+  profilePhotoUrl?: string;
+  bio: string;
+  location: string;
+  categories: string[];
+  publicSocialLinks: PublicSocialPlatform[];
+  publicServices: ServicePackage[];
+  publicRates: Record<string, string>;
+  publicPortfolio: PortfolioItem[];
+  publicPartnerships: string[];
+  publicAudience?: PublicAudienceData;
+  visibleSections: string[];
+  published: boolean;
+  discoveryOptIn?: boolean;
+  handleVerificationCode?: string;
+  handleVerificationStatus?: 'unverified' | 'bio_code_claimed' | 'platform_verified' | string;
+  availability?: 'Available for Q4' | 'Booking 2026' | 'Selective Partnerships' | 'Immediate Start' | string;
+  avgEngagementRate?: string;
+  startingRate?: string;
+  totalFollowers?: string;
+  isPlatformVerified?: boolean;
+  coverImage?: string;
+  coverHeaderMedia?: CoverHeaderMedia;
+  lastUpdatedAt: string;
+}
+
+export interface BrandShortlist {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SavedCreator {
+  id: string; // matches creator uid or username
+  creatorUid: string;
+  username: string;
+  displayName: string;
+  profilePhoto: string;
+  location: string;
+  categories: string[];
+  startingRate?: string;
+  platforms: string[];
+  shortlistGroup?: string;
+  privateNotes?: string;
+  savedAt: string;
+
+  // Comparison fields
+  availability?: string;
+  avgEngagementRate?: string;
+  avgViews?: string;
+  topAudienceLocation?: string;
+  platformBreakdown?: {
+    platform: string;
+    label: string;
+    followersOrSubscribers: string;
+    engagement?: string;
+    avgViews?: string;
+    sourceLabel?: string;
+  }[];
+  servicesSummary?: string[];
+  lastUpdatedAt?: string;
+  dataSourceLabel?: string;
+}
+
+export type InquiryStatus = 'new' | 'reviewing' | 'replied' | 'declined' | 'closed' | 'accepted' | 'counter_offered' | 'in_discussion';
+
+export interface BrandInquiry {
+  id?: string;
+  creatorId: string;
+  creatorUid?: string;
+  creatorUsername: string;
+  brandName: string;
+  brandEmail: string;
+  contactPerson?: string;
+  brandWebsite?: string;
+  brandUid?: string;
+  campaignType: string;
+  packageTitle?: string;
+  platformsRequested?: string[];
+  deliverables: string;
+  budgetRange: string;
+  budget?: string;
+  timeline: string;
+  usageRights?: string;
+  exclusivityRequirements?: string;
+  message: string;
+  status: InquiryStatus;
+  creatorResponse?: string;
+  counterOfferNote?: string;
+  counterRate?: string;
+  internalNotes?: string;
+  isArchived?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreatorProfile {
+  displayName: string;
+  handle: string;
+  location: string;
+  email: string;
+  bio: string;
+  website: string;
+  avatar: string;
+  avatarUrl?: string;
+  profilePhoto?: string;
+  profilePhotoUrl?: string;
+  photoStoragePath?: string;
+  category?: string;
+  categories: string[];
+  audienceDemographics?: PublicAudienceData | null;
+  isPlatformVerified?: boolean;
+  profilePhotoPath?: string;
+  startingRate?: string;
+  discoveryOptIn?: boolean;
+  handleVerificationCode?: string;
+  handleVerificationStatus?: 'unverified' | 'bio_code_claimed' | 'platform_verified' | string;
+  coverImage?: string;
+  coverHeaderMedia?: CoverHeaderMedia;
+}
+
+export type SectionType =
+  | 'profile'
+  | 'social_stats'
+  | 'demographics'
+  | 'rates'
+  | 'portfolio'
+  | 'partnerships'
+  | 'testimonials'
+  | 'contact'
+  | 'custom';
+
+export interface KitSection {
+  id: string;
+  title: string;
+  statusLabel: string;
+  type: SectionType;
+  visible: boolean;
+  order: number;
+}
+
+export type PlatformType = 'instagram' | 'tiktok' | 'youtube' | 'twitch' | 'substack' | 'pinterest' | string;
+
+export type IntegrationStatus =
+  | 'disconnected'
+  | 'connecting'
+  | 'connected'
+  | 'denied'
+  | 'error'
+  | 'rate-limited';
+
+export type IntegrationDataSource =
+  | 'platform-verified'
+  | 'creator-provided'
+  | 'demo-sandbox';
+
+export interface MetricVisibilitySettings {
+  showFollowers: boolean;
+  showEngagement: boolean;
+  showAvgViews: boolean;
+  showRecentVideos?: boolean;
+}
+
+export interface PlatformMetrics {
+  followers?: string;
+  engagement?: string;
+  avgViews?: string;
+  videoCount?: number;
+}
+
+export interface PlatformIntegration {
+  id: string;
+  name: string;
+  platform?: string;
+  icon?: string;
+  handle?: string;
+  channelId?: string;
+  url?: string;
+  channelUrl?: string;
+  apiVersion: string;
+  connected: boolean;
+  status: IntegrationStatus;
+  lastSynced: string | null;
+  lastSyncedAt?: string;
+  enabled?: boolean;
+  dataSource?: IntegrationDataSource;
+  isVerified?: boolean;
+  isPlatformVerified?: boolean;
+  bioCodeVerified?: boolean;
+  ownershipStatus?: 'unverified' | 'public_stats' | 'ownership_verified' | 'indeterminate' | string;
+  verificationState?: 'unverified' | 'public_stats' | 'ownership_verified' | 'indeterminate' | string;
+  verificationVersion?: number;
+  verifiedHandle?: string;
+  verifiedUid?: string;
+  verifiedAt?: string;
+  ownerUid?: string;
+  verificationMethod?: 'youtube_api_v3' | 'video_proof' | 'creator-provided' | string;
+  proofVideoUrl?: string;
+  proofVideoType?: 'base64' | 'external' | string;
+  proofSubmittedAt?: string;
+  channelTitle?: string;
+  videoCount?: number | string;
+  youtubeApiKey?: string;
+  followers?: string;
+  subscribers?: string;
+  totalViews?: string;
+  engagement?: string;
+  reachOrViews?: string;
+  secondaryMetricLabel?: string;
+  secondaryMetricValue?: string;
+  inviteCode?: string;
+  serverName?: string;
+  guildDescription?: string;
+  serverIconUrl?: string;
+  totalMembers?: number;
+  onlineMembers?: number;
+  metrics?: PlatformMetrics;
+  visibleMetrics?: MetricVisibilitySettings;
+  quotaUsedToday?: number;
+  rateLimitResetTime?: string | null;
+}
+
+export type PricingType = 'exact' | 'starting' | 'range' | 'custom' | 'hidden';
+
+export interface ServicePackage {
+  id: string;
+  title: string;
+  description: string;
+  price: string;
+  pricingType?: PricingType;
+  badge?: string;
+  deliverables?: string;
+}
+
+export type CampaignObjective =
+  | 'Brand Awareness'
+  | 'Product Launch'
+  | 'Direct Conversions / Sales'
+  | 'UGC Asset Creation'
+  | 'App Installs'
+  | string;
+
+export type CaseStudyPlatform =
+  | 'Instagram'
+  | 'YouTube'
+  | 'TikTok'
+  | 'Multi-Platform'
+  | 'UGC'
+  | string;
+
+export interface MetricOutcome {
+  label: string;
+  value: string;
+}
+
+export interface PortfolioItem {
+  id: string;
+  // Metric-Backed Brand Collaboration Case Study Fields
+  brandName?: string;
+  campaignTitle?: string;
+  campaignObjective?: CampaignObjective;
+  platform?: CaseStudyPlatform;
+  deliverables?: string;
+  keyMetrics?: MetricOutcome[];
+  creatorCommentary?: string;
+  campaignDate?: string;
+  externalLink?: string;
+  dataSourceLabel?: 'Creator provided' | 'Campaign result' | 'Demo data' | string;
+  coverImageUrl?: string;
+
+  // Legacy / convenience aliases for complete backward compatibility
+  title: string;
+  client?: string;
+  brand?: string;
+  type?: string;
+  imageUrl?: string;
+  storagePath?: string;
+  metrics?: string;
+  deliverable?: string;
+  summary?: string;
+  reach?: string;
+  engagementRate?: string;
+  category?: string;
+  date?: string;
+  caseStudyUrl?: string;
+  description?: string;
+}
+
+export interface DemographicData {
+  ageGroups: { label: string; percentage: number; colorClass: string }[];
+  countries: { name: string; percentage: number }[];
+}
+
+export interface ToastMessage {
+  id: string;
+  title: string;
+  description?: string;
+  type: 'success' | 'info' | 'warning' | 'error';
+}
+
+```
+
+---
+## FILE: `src/lib/telemetry.ts`
+```ts
+/**
+ * Kitfolio Centralized Diagnostic Logging & Usage Monitoring
+ * 
+ * Provides:
+ * 1. Safe, sanitized error logging for Auth, Firestore, Storage, and Inquiries
+ * 2. User-friendly error message resolution that never leaks internal paths or secrets
+ * 3. Basic anonymous usage metrics for platform diagnostic evaluation
+ * 4. In-memory & session-backed ring buffer for secure admin diagnostics
+ */
+
+export type DiagnosticCategory =
+  | 'auth'
+  | 'firestore'
+  | 'storage'
+  | 'inquiry'
+  | 'app-check'
+  | 'system'
+  | 'abuse';
+
+export type DiagnosticSeverity = 'info' | 'warn' | 'error';
+
+export interface DiagnosticLogEntry {
+  id: string;
+  timestamp: string;
+  category: DiagnosticCategory;
+  severity: DiagnosticSeverity;
+  event: string;
+  userFriendlyMessage: string;
+  technicalMessage?: string;
+  details?: Record<string, unknown>;
+}
+
+export interface UsageMetric {
+  event: string;
+  count: number;
+  lastOccurred: string;
+}
+
+const MAX_LOG_ENTRIES = 100;
+const STORAGE_KEY_LOGS = 'kitfolio_diag_logs';
+const STORAGE_KEY_METRICS = 'kitfolio_diag_metrics';
+
+// In-memory buffer
+let memoryLogs: DiagnosticLogEntry[] = [];
+let memoryMetrics: Record<string, UsageMetric> = {};
+
+// Load stored logs from sessionStorage on initialization
+try {
+  if (typeof window !== 'undefined' && window.sessionStorage) {
+    const rawLogs = window.sessionStorage.getItem(STORAGE_KEY_LOGS);
+    if (rawLogs) {
+      memoryLogs = JSON.parse(rawLogs).slice(-MAX_LOG_ENTRIES);
+    }
+    const rawMetrics = window.sessionStorage.getItem(STORAGE_KEY_METRICS);
+    if (rawMetrics) {
+      memoryMetrics = JSON.parse(rawMetrics);
+    }
+  }
+} catch {
+  // Graceful fallback to pure memory
+}
+
+function persistLogs() {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      window.sessionStorage.setItem(STORAGE_KEY_LOGS, JSON.stringify(memoryLogs));
+      window.sessionStorage.setItem(STORAGE_KEY_METRICS, JSON.stringify(memoryMetrics));
+    }
+  } catch {
+    // Non-fatal if storage full or restricted
+  }
+}
+
+/**
+ * Sanitizes errors into professional, end-user friendly messages.
+ * Prevents exposing internal Firestore document paths, UIDs, stack traces, or credentials.
+ */
+export function sanitizeErrorMessage(
+  error: unknown,
+  category: DiagnosticCategory
+): { userMessage: string; technicalMessage: string } {
+  const rawMessage =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'string'
+      ? error
+      : JSON.stringify(error || 'Unknown error');
+
+  let userMessage = 'An unexpected error occurred. Please refresh the page and try again.';
+
+  if (category === 'auth') {
+    if (rawMessage.includes('invalid-credential') || rawMessage.includes('wrong-password') || rawMessage.includes('user-not-found')) {
+      userMessage = 'Invalid email or password. Please verify your credentials and retry.';
+    } else if (rawMessage.includes('email-already-in-use')) {
+      userMessage = 'An account with this email address already exists. Please sign in instead.';
+    } else if (rawMessage.includes('weak-password')) {
+      userMessage = 'The selected password is too weak. Please use at least 6 characters.';
+    } else if (rawMessage.includes('popup-closed-by-user')) {
+      userMessage = 'Sign-in window was closed before completing authorization.';
+    } else if (rawMessage.includes('network-request-failed')) {
+      userMessage = 'Network connection problem. Please verify your internet connection.';
+    } else if (rawMessage.includes('too-many-requests')) {
+      userMessage = 'Too many attempts. Access is temporarily paused for security. Please try again shortly.';
+    } else {
+      userMessage = 'Authentication error. Please check your details and try again.';
+    }
+  } else if (category === 'firestore') {
+    if (rawMessage.includes('permission-denied') || rawMessage.includes('Missing or insufficient permissions')) {
+      userMessage = 'Permission denied. You do not have authorization to access or modify this record.';
+    } else if (rawMessage.includes('client is offline') || rawMessage.includes('unavailable')) {
+      userMessage = 'Database is temporarily unreachable or offline. Please check your internet connection.';
+    } else if (rawMessage.includes('not-found')) {
+      userMessage = 'The requested profile or resource was not found.';
+    } else if (rawMessage.includes('failed-precondition')) {
+      userMessage = 'Database request failed verification. Please refresh and try again.';
+    } else {
+      userMessage = 'Unable to complete database operation at this time.';
+    }
+  } else if (category === 'storage') {
+    if (rawMessage.includes('unauthorized') || rawMessage.includes('permission-denied')) {
+      userMessage = 'Storage authorization failed. You can only manage images within your authenticated creator workspace.';
+    } else if (rawMessage.includes('cancelled')) {
+      userMessage = 'Image upload was cancelled.';
+    } else if (rawMessage.includes('quota-exceeded')) {
+      userMessage = 'Image upload storage quota limit reached. Please try a smaller file.';
+    } else if (rawMessage.includes('too large') || rawMessage.includes('Invalid file format')) {
+      userMessage = rawMessage; // already sanitized by validatePortfolioImageFile
+    } else {
+      userMessage = 'Failed to upload or remove portfolio asset. Please verify file and retry.';
+    }
+  } else if (category === 'inquiry') {
+    if (rawMessage.includes('permission-denied')) {
+      userMessage = 'Unable to access partnership inquiry. Access is restricted to designated participants.';
+    } else {
+      userMessage = 'Failed to transmit or update partnership pitch. Please verify required fields.';
+    }
+  } else if (category === 'app-check') {
+    userMessage = 'App attestation verification notice. Running in monitoring mode.';
+  } else if (category === 'abuse') {
+    userMessage = 'High activity detected. Actions are temporarily throttled to preserve system availability.';
+  } else if (category === 'system') {
+    userMessage = 'A client application error occurred. State has been safeguarded.';
+  }
+
+  return { userMessage, technicalMessage: rawMessage };
+}
+
+/**
+ * Logs an error or event into the diagnostic ring buffer with full sanitization.
+ */
+export function logDiagnosticEvent(
+  category: DiagnosticCategory,
+  event: string,
+  severity: DiagnosticSeverity = 'info',
+  errorOrMessage?: unknown,
+  details?: Record<string, unknown>
+): DiagnosticLogEntry {
+  const { userMessage, technicalMessage } = sanitizeErrorMessage(errorOrMessage, category);
+
+  const entry: DiagnosticLogEntry = {
+    id: `log_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    timestamp: new Date().toISOString(),
+    category,
+    severity,
+    event,
+    userFriendlyMessage: userMessage,
+    technicalMessage: import.meta.env.DEV ? technicalMessage : undefined,
+    details: details ? sanitizeDetails(details) : undefined,
+  };
+
+  memoryLogs.push(entry);
+  if (memoryLogs.length > MAX_LOG_ENTRIES) {
+    memoryLogs.shift();
+  }
+
+  persistLogs();
+
+  // In development, log non-intrusively to browser debug console
+  if (import.meta.env.DEV) {
+    const prefix = `[Kitfolio Diagnostic:${category.toUpperCase()}]`;
+    console.debug(prefix, event, technicalMessage, details);
+  }
+
+  return entry;
+}
+
+/**
+ * Tracks anonymous usage metrics for basic platform health monitoring.
+ */
+export function trackUsageMetric(eventName: string): void {
+  const now = new Date().toISOString();
+  const current = memoryMetrics[eventName] || { event: eventName, count: 0, lastOccurred: now };
+  current.count += 1;
+  current.lastOccurred = now;
+  memoryMetrics[eventName] = current;
+  persistLogs();
+}
+
+/**
+ * Strips potential sensitive auth tokens, passwords, or personal keys from details
+ */
+function sanitizeDetails(details: Record<string, unknown>): Record<string, unknown> {
+  const sanitized: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(details)) {
+    const lowerKey = key.toLowerCase();
+    if (
+      lowerKey.includes('password') ||
+      lowerKey.includes('token') ||
+      lowerKey.includes('secret') ||
+      lowerKey.includes('key')
+    ) {
+      sanitized[key] = '[REDACTED]';
+    } else {
+      sanitized[key] = val;
+    }
+  }
+  return sanitized;
+}
+
+/**
+ * Accessor for admin diagnostic page
+ */
+export function getDiagnosticLogs(): DiagnosticLogEntry[] {
+  return [...memoryLogs].reverse();
+}
+
+export function getUsageMetrics(): UsageMetric[] {
+  return Object.values(memoryMetrics);
+}
+
+export function clearDiagnosticLogs(): void {
+  memoryLogs = [];
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      window.sessionStorage.removeItem(STORAGE_KEY_LOGS);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * In-memory sliding-window rate tracking for client-side abuse / traffic burst detection.
+ */
+interface RateWindow {
+  timestamps: number[];
+  label: string;
+}
+
+const rateTracker: Record<string, RateWindow> = {};
+
+export interface AbuseCheckResult {
+  isExcessive: boolean;
+  count: number;
+  threshold: number;
+  windowSeconds: number;
+}
+
+export interface RateMonitorEntry {
+  actionKey: string;
+  label: string;
+  activeCount: number;
+  threshold: number;
+  windowSeconds: number;
+  isFlagged: boolean;
+}
+
+/**
+ * Tracks rapid client bursts (e.g. repeated inquiry submissions, rapid auth attempts, spam clicks).
+ * If threshold is exceeded within the sliding window, logs a diagnostic abuse warning.
+ */
+export function checkAndTrackRate(
+  actionKey: string,
+  options: {
+    maxAllowed?: number;
+    windowSeconds?: number;
+    logWarningOnExcess?: boolean;
+    label?: string;
+  } = {}
+): AbuseCheckResult {
+  const maxAllowed = options.maxAllowed ?? 8;
+  const windowSeconds = options.windowSeconds ?? 60;
+  const label = options.label || actionKey;
+  const now = Date.now();
+  const windowMs = windowSeconds * 1000;
+
+  if (!rateTracker[actionKey]) {
+    rateTracker[actionKey] = { timestamps: [], label };
+  } else {
+    rateTracker[actionKey].label = label;
+  }
+
+  // Filter out expired timestamps
+  rateTracker[actionKey].timestamps = rateTracker[actionKey].timestamps.filter(
+    (t) => now - t < windowMs
+  );
+
+  rateTracker[actionKey].timestamps.push(now);
+  const currentCount = rateTracker[actionKey].timestamps.length;
+  const isExcessive = currentCount > maxAllowed;
+
+  if (isExcessive) {
+    trackUsageMetric(`abuse_burst_${actionKey}`);
+    if (options.logWarningOnExcess !== false) {
+      logDiagnosticEvent(
+        'abuse',
+        `High activity detected: ${label}`,
+        'warn',
+        `Triggered ${currentCount} operations within ${windowSeconds}s window (limit: ${maxAllowed})`,
+        { actionKey, count: currentCount, limit: maxAllowed, windowSeconds }
+      );
+    }
+  }
+
+  return {
+    isExcessive,
+    count: currentCount,
+    threshold: maxAllowed,
+    windowSeconds,
+  };
+}
+
+/**
+ * Returns current snapshot of monitored actions for admin diagnostic display.
+ */
+export function getRateMonitoringStatus(): RateMonitorEntry[] {
+  const now = Date.now();
+  const results: RateMonitorEntry[] = [];
+
+  for (const [key, windowData] of Object.entries(rateTracker)) {
+    // 60-second default window for status inspection
+    const active = windowData.timestamps.filter((t) => now - t < 60000);
+    results.push({
+      actionKey: key,
+      label: windowData.label,
+      activeCount: active.length,
+      threshold: 8,
+      windowSeconds: 60,
+      isFlagged: active.length > 8,
+    });
+  }
+
+  return results;
+}
+
+/**
+ * Global unhandled error and rejection listeners.
+ * Ensures unexpected runtime exceptions are safely logged to telemetry
+ * without displaying unhandled crashes to beta users.
+ */
+let globalErrorMonitoringInitialized = false;
+
+export function initGlobalErrorMonitoring(): void {
+  if (globalErrorMonitoringInitialized || typeof window === 'undefined') return;
+  globalErrorMonitoringInitialized = true;
+
+  window.addEventListener('error', (event: ErrorEvent) => {
+    const message = event.message || 'Unknown runtime error';
+    // Ignore harmless noise from ResizeObserver and cross-origin frame notifications
+    if (
+      message.includes('ResizeObserver') ||
+      message.includes('Script error.') ||
+      message.includes('ResizeObserver loop completed')
+    ) {
+      return;
+    }
+
+    logDiagnosticEvent('system', 'Unexpected Runtime Error', 'error', event.error || message, {
+      filename: event.filename,
+      lineno: event.lineno,
+      colno: event.colno,
+    });
+    trackUsageMetric('runtime_error_window');
+  });
+
+  window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
+    event.preventDefault();
+    const reason = event.reason;
+    const msg =
+      reason instanceof Error
+        ? reason.message
+        : typeof reason === 'string'
+        ? reason
+        : JSON.stringify(reason || '');
+    if (
+      msg.includes('ResizeObserver') ||
+      msg.includes('WebSocket') ||
+      msg.includes('AbortError') ||
+      msg.includes('PROXY_GENERATION_DISABLED') ||
+      msg.includes('vite')
+    ) {
+      return;
+    }
+
+    logDiagnosticEvent('system', 'Unhandled Promise Rejection', 'info', reason, {
+      reasonType: typeof reason,
+    });
+    trackUsageMetric('unhandled_promise_rejection');
+  });
+}
+
+
+```
+
+---
+## FILE: `src/lib/appCheck.ts`
+```ts
+import {
+  initializeAppCheck,
+  ReCaptchaV3Provider,
+  getToken,
+  AppCheck,
+} from 'firebase/app-check';
+import type { FirebaseApp } from 'firebase/app';
+import firebaseConfig from '../../firebase-applet-config.json';
+import { logDiagnosticEvent, trackUsageMetric } from './telemetry';
+
+export interface AppCheckDiagnosticInfo {
+  isInitialized: boolean;
+  providerType: 'recaptcha-v3' | 'recaptcha-enterprise' | 'debug-token' | 'none';
+  enforcementStatus: 'monitoring' | 'enforcing' | 'unconfigured';
+  siteKeyConfigured: boolean;
+  isDevelopment: boolean;
+  debugTokenActive: boolean;
+  tokenStatus: 'verified' | 'unconfigured' | 'standby' | 'error' | 'pending';
+  lastTokenTimestamp?: string;
+  lastError?: string;
+}
+
+const isDevEnvironment = typeof import.meta !== 'undefined' && Boolean(import.meta.env?.DEV);
+
+let appCheckInstance: AppCheck | null = null;
+let currentDiagnosticInfo: AppCheckDiagnosticInfo = {
+  isInitialized: false,
+  providerType: 'none',
+  enforcementStatus: 'unconfigured',
+  siteKeyConfigured: false,
+  isDevelopment: isDevEnvironment,
+  debugTokenActive: false,
+  tokenStatus: 'pending',
+};
+
+/**
+ * Initializes Firebase App Check with the passed FirebaseApp instance.
+ * 
+ * Production-safety rules:
+ * 1. App Check is initialized once per Firebase app instance.
+ * 2. If the site key is not configured, we do not fake credentials or claim App Check is active.
+ *    We report clear diagnostic status and remaining Firebase Console setup steps.
+ * 3. In dev mode with a valid key, auto-debug tokens are enabled.
+ * 4. Automatic token refresh is maintained (isTokenAutoRefreshEnabled: true).
+ */
+export function initializeKitfolioAppCheck(app: FirebaseApp): AppCheck | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+
+  if (appCheckInstance) {
+    return appCheckInstance;
+  }
+
+  const isDev =
+    isDevEnvironment ||
+    window.location.hostname === 'localhost' ||
+    window.location.hostname.includes('127.0.0.1') ||
+    window.location.hostname.includes('ais-dev-');
+
+  // Check for reCAPTCHA key from Vite env or config
+  const recaptchaKey =
+    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_RECAPTCHA_SITE_KEY) ||
+    (firebaseConfig as any).recaptchaSiteKey ||
+    '';
+
+  const hasValidSiteKey = typeof recaptchaKey === 'string' && recaptchaKey.trim().length > 0;
+
+  if (!hasValidSiteKey) {
+    // If App Check configuration or its required site key is unavailable in current environment,
+    // do not fake it and do not make claims that it is active.
+    currentDiagnosticInfo = {
+      isInitialized: false,
+      providerType: 'none',
+      enforcementStatus: 'unconfigured',
+      siteKeyConfigured: false,
+      isDevelopment: isDev,
+      debugTokenActive: false,
+      tokenStatus: 'unconfigured',
+      lastError: 'App Check reCAPTCHA v3 site key is not configured. Setup required in Firebase Console.',
+    };
+
+    logDiagnosticEvent(
+      'app-check',
+      'App Check is unconfigured: reCAPTCHA site key missing. Firebase Console setup required for enforcement.',
+      'info'
+    );
+    return null;
+  }
+
+  try {
+    if (isDev) {
+      (self as any).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+      currentDiagnosticInfo.debugTokenActive = true;
+    }
+
+    const provider = new ReCaptchaV3Provider(recaptchaKey.trim());
+    appCheckInstance = initializeAppCheck(app, {
+      provider,
+      isTokenAutoRefreshEnabled: true,
+    });
+
+    currentDiagnosticInfo = {
+      isInitialized: true,
+      providerType: isDev ? 'debug-token' : 'recaptcha-v3',
+      enforcementStatus: 'monitoring',
+      siteKeyConfigured: true,
+      isDevelopment: isDev,
+      debugTokenActive: isDev,
+      tokenStatus: 'verified',
+      lastTokenTimestamp: new Date().toISOString(),
+    };
+
+    logDiagnosticEvent('app-check', 'App Check active with ReCaptchaV3Provider', 'info');
+    trackUsageMetric('appcheck_initialized_recaptcha');
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : String(err);
+    currentDiagnosticInfo = {
+      ...currentDiagnosticInfo,
+      isInitialized: false,
+      tokenStatus: 'error',
+      lastError: errorMsg,
+    };
+    logDiagnosticEvent('app-check', 'App Check initialization notice', 'warn', errorMsg);
+  }
+
+  return appCheckInstance;
+}
+
+/**
+ * Returns current App Check diagnostic status for admin panel inspection.
+ */
+export function getAppCheckDiagnosticInfo(): AppCheckDiagnosticInfo {
+  return { ...currentDiagnosticInfo };
+}
+
+/**
+ * Tests obtaining an App Check token and measures response time.
+ */
+export async function testAppCheckToken(): Promise<{
+  success: boolean;
+  latencyMs: number;
+  message: string;
+}> {
+  if (!appCheckInstance) {
+    return {
+      success: false,
+      latencyMs: 0,
+      message: 'App Check is unconfigured: reCAPTCHA site key not set. Setup required in Firebase Console.',
+    };
+  }
+
+  const start = performance.now();
+  try {
+    const tokenResult = await getToken(appCheckInstance, /* forceRefresh */ false);
+    const latencyMs = Math.round(performance.now() - start);
+
+    currentDiagnosticInfo.lastTokenTimestamp = new Date().toISOString();
+    currentDiagnosticInfo.tokenStatus = 'verified';
+
+    logDiagnosticEvent('app-check', `App Check token verified in ${latencyMs}ms`, 'info');
+    trackUsageMetric('appcheck_token_test_success');
+
+    return {
+      success: true,
+      latencyMs,
+      message: `App Check token acquired successfully in ${latencyMs}ms (Provider: ${currentDiagnosticInfo.providerType}).`,
+    };
+  } catch (err: unknown) {
+    const latencyMs = Math.round(performance.now() - start);
+    const errorMsg = err instanceof Error ? err.message : String(err);
+    currentDiagnosticInfo.tokenStatus = 'error';
+    currentDiagnosticInfo.lastError = errorMsg;
+
+    logDiagnosticEvent('app-check', 'App Check token retrieval test failed', 'warn', errorMsg);
+    trackUsageMetric('appcheck_token_test_error');
+
+    return {
+      success: false,
+      latencyMs,
+      message: `Token test notice: ${errorMsg}.`,
+    };
+  }
+}
+
+```
+
+---
+## FILE: `src/lib/firebase.ts`
+```ts
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
+import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
+import firebaseConfig from '../../firebase-applet-config.json';
+import { initializeKitfolioAppCheck } from './appCheck';
+import { logDiagnosticEvent, trackUsageMetric } from './telemetry';
+
+// Ensure storageBucket is explicitly defined in Firebase configuration
+export const STORAGE_BUCKET = firebaseConfig.storageBucket || `${firebaseConfig.projectId}.firebasestorage.app`;
+export const STORAGE_BUCKET_URL = `gs://${STORAGE_BUCKET}`;
+
+const appConfig = {
+  ...firebaseConfig,
+  storageBucket: STORAGE_BUCKET,
+};
+
+const app = getApps().length > 0 ? getApp() : initializeApp(appConfig);
+
+export const auth = getAuth(app);
+export const db = firebaseConfig.firestoreDatabaseId
+  ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
+  : getFirestore(app);
+
+// Explicitly initialize storage with the configured bucket instance
+export const storage = getStorage(app, STORAGE_BUCKET_URL);
+
+// Bound upload and operation retry times so network failures fail fast without dropping valid transfers
+try {
+  storage.maxUploadRetryTime = 60000;
+  storage.maxOperationRetryTime = 60000;
+} catch {
+  // Ignore in environments where properties are read-only
+}
+
+// Initialize Firebase App Check in safe monitoring mode using the initialized app
+export const appCheck = initializeKitfolioAppCheck(app);
+
+// Test Firestore connection as required by Firebase integration guidelines
+async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+    trackUsageMetric('firebase_connected');
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      logDiagnosticEvent('firestore', 'Client is offline or network restricted', 'warn', error);
+      console.warn('Firebase client is offline. Please check your network or configuration.');
+    }
+  }
+}
+
+testConnection();
+
+export default app;
+
+```
+
+---
+## FILE: `src/lib/cleanPayload.ts`
+```ts
+/**
+ * Payload Sanitization and Diagnostic Utility for Firestore Document Operations
+ *
+ * 1. Deeply finds and reports undefined field paths.
+ * 2. Recursively strips undefined keys from objects and removes undefined items from arrays.
+ * 3. Enforces an explicit allowlist of public fields for creator_public/{uid} writes.
+ */
+
+/**
+ * Finds all undefined field paths in an arbitrary value/object/array.
+ * Returns an array of dot-notated field paths (e.g. ['publicSocialLinks.0.followers', 'location']).
+ */
+export function findUndefinedFieldPaths(value: unknown, currentPath = ''): string[] {
+  const undefinedPaths: string[] = [];
+
+  if (value === undefined) {
+    undefinedPaths.push(currentPath || '(root)');
+    return undefinedPaths;
+  }
+
+  if (value === null || typeof value !== 'object') {
+    return undefinedPaths;
+  }
+
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => {
+      const itemPath = currentPath ? `${currentPath}.${index}` : `${index}`;
+      if (item === undefined) {
+        undefinedPaths.push(itemPath);
+      } else if (typeof item === 'object' && item !== null) {
+        undefinedPaths.push(...findUndefinedFieldPaths(item, itemPath));
+      }
+    });
+    return undefinedPaths;
+  }
+
+  // Plain object
+  for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+    const fieldPath = currentPath ? `${currentPath}.${key}` : key;
+    if (val === undefined) {
+      undefinedPaths.push(fieldPath);
+    } else if (typeof val === 'object' && val !== null) {
+      undefinedPaths.push(...findUndefinedFieldPaths(val, fieldPath));
+    }
+  }
+
+  return undefinedPaths;
+}
+
+/**
+ * Recursively removes any property whose value is undefined from objects.
+ * Removes any undefined element from arrays.
+ * Never mutates input in-place.
+ */
+export function removeUndefinedRecursively<T>(input: T): T {
+  if (input === undefined) {
+    return input;
+  }
+
+  if (input === null || typeof input !== 'object') {
+    return input;
+  }
+
+  if (Array.isArray(input)) {
+    return input
+      .filter((item) => item !== undefined)
+      .map((item) => removeUndefinedRecursively(item)) as unknown as T;
+  }
+
+  const cleaned: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(input as Record<string, unknown>)) {
+    if (val !== undefined) {
+      cleaned[key] = removeUndefinedRecursively(val);
+    }
+  }
+
+  return cleaned as T;
+}
+
+/**
+ * Explicit allowlist of allowed fields for creator_public/{uid}
+ */
+export const ALLOWED_PUBLIC_FIELDS = [
+  'uid',
+  'username',
+  'displayName',
+  'profilePhoto',
+  'profilePhotoUrl',
+  'bio',
+  'location',
+  'categories',
+  'publicSocialLinks',
+  'publicServices',
+  'publicRates',
+  'publicPortfolio',
+  'publicPartnerships',
+  'publicAudience',
+  'visibleSections',
+  'published',
+  'discoveryOptIn',
+  'handleVerificationCode',
+  'handleVerificationStatus',
+  'availability',
+  'avgEngagementRate',
+  'startingRate',
+  'totalFollowers',
+  'isPlatformVerified',
+  'coverImage',
+  'coverHeaderMedia',
+  'lastUpdatedAt',
+] as const;
+
+```
+
+---
+## FILE: `src/lib/readinessScore.ts`
+```ts
+import {
+  CreatorProfile,
+  PlatformIntegration,
+  ServicePackage,
+  PortfolioItem,
+} from '../types';
+
+const BIO_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/**
+ * Generates a deterministic 8-character anti-spoof verification code (KF-XXXXXXXX)
+ * matching MediaKitEditorPage and PublicProfilePage (e.g. KF-53TA7GJQ for @vedanshm_2411).
+ */
+export function generate8CharBioCode(uid?: string | null, username?: string | null): string {
+  const cleanUser = (username || 'creator').replace(/^@/, '').toLowerCase().trim() || 'creator';
+  const seed = `${uid || ''}::${cleanUser}::kitfolio_v1`;
+  let h1 = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) {
+    h1 ^= seed.charCodeAt(i);
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+  }
+  let h2 = 0x9e3779b9;
+  const seed2 = `pass2::${seed}::v1`;
+  for (let i = 0; i < seed2.length; i++) {
+    h2 ^= seed2.charCodeAt(i);
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    h2 ^= h2 >>> 13;
+  }
+  let chars = '';
+  let v1 = h1 >>> 0;
+  let v2 = h2 >>> 0;
+  for (let i = 0; i < 4; i++) {
+    chars += BIO_CODE_ALPHABET[v1 % BIO_CODE_ALPHABET.length];
+    v1 = Math.floor(v1 / BIO_CODE_ALPHABET.length) ^ (i * 17);
+  }
+  for (let i = 0; i < 4; i++) {
+    chars += BIO_CODE_ALPHABET[v2 % BIO_CODE_ALPHABET.length];
+    v2 = Math.floor(v2 / BIO_CODE_ALPHABET.length) ^ (i * 31);
+  }
+  return `KF-${chars}`;
+}
+
+/**
+ * Generates a deterministic 8-character verification code (KF-XXXXXXXX).
+ */
+export function generateBioCode(uidOrHandle?: string | null, username?: string | null): string {
+  if (username) {
+    return generate8CharBioCode(uidOrHandle, username);
+  }
+  return generate8CharBioCode(undefined, uidOrHandle || 'creator');
+}
+
+/**
+ * Validates whether a provided URL is a valid, clickable external social channel URL.
+ * Supports Instagram (https://instagram.com/...), YouTube (https://youtube.com/@...),
+ * Discord (https://discord.gg/...), Twitch, Twitter/X.
+ */
+export function isValidSocialUrl(url?: string | null, platform?: string): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim().toLowerCase();
+
+  if (!trimmed.startsWith('https://') && !trimmed.startsWith('http://')) {
+    return false;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.replace(/^www\./, '');
+
+    if (platform) {
+      const platLower = platform.toLowerCase();
+      if (platLower.includes('instagram')) {
+        return host.includes('instagram.com') && parsed.pathname.length > 1;
+      }
+      if (platLower.includes('youtube')) {
+        return (host.includes('youtube.com') || host.includes('youtu.be')) && parsed.pathname.length > 1;
+      }
+      if (platLower.includes('discord')) {
+        return (host.includes('discord.gg') || host.includes('discord.com')) && parsed.pathname.length > 1;
+      }
+    }
+
+    return (
+      host.includes('instagram.com') ||
+      host.includes('youtube.com') ||
+      host.includes('youtu.be') ||
+      host.includes('discord.gg') ||
+      host.includes('discord.com') ||
+      host.includes('tiktok.com') ||
+      host.includes('twitch.tv') ||
+      host.includes('twitter.com') ||
+      host.includes('x.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Normalizes a creator handle or URL into a clickable external channel URL.
+ */
+export function formatSocialChannelUrl(platform: string, handleOrUrl?: string | null): string {
+  if (!handleOrUrl || typeof handleOrUrl !== 'string') return '';
+  const trimmed = handleOrUrl.trim();
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
+  }
+
+  const cleanHandle = trimmed.replace(/^@/, '');
+  const platLower = platform.toLowerCase();
+
+  if (platLower.includes('instagram')) {
+    return `https://instagram.com/${cleanHandle}`;
+  }
+  if (platLower.includes('youtube')) {
+    return `https://youtube.com/@${cleanHandle}`;
+  }
+  if (platLower.includes('discord')) {
+    return `https://discord.gg/${cleanHandle.replace(/^discord\.gg\//i, '')}`;
+  }
+  if (platLower.includes('tiktok')) {
+    return `https://tiktok.com/@${cleanHandle}`;
+  }
+  if (platLower.includes('twitch')) {
+    return `https://twitch.tv/${cleanHandle}`;
+  }
+  if (platLower.includes('twitter') || platLower.includes('x')) {
+    return `https://x.com/${cleanHandle}`;
+  }
+
+  return `https://${platLower}.com/${cleanHandle}`;
+}
+
+export interface ReadinessEvaluation {
+  score: number;
+  hasIdentity: boolean;
+  hasPhoto: boolean;
+  hasBioAndCategory: boolean;
+  hasSocialStats: boolean;
+  hasValidSocialChannelUrl: boolean;
+  hasRatesOrPackage: boolean;
+  hasCaseStudy: boolean;
+  hasPublishedProfile: boolean;
+  isDiscoveryEligible: boolean;
+  helperMessage: string;
+}
+
+/**
+ * Calculates creator Share Readiness Score (0 - 100%) and checks discovery gate eligibility.
+ * Requires:
+ * 1. Score >= 70%
+ * 2. Display Name & username (hasIdentity)
+ * 3. Bio & Niche category (hasBioAndCategory)
+ * 4. At least 1 valid social channel URL (hasValidSocialChannelUrl)
+ * 5. At least 1 Rate Package or Case Study (hasRatesOrPackage || hasCaseStudy)
+ */
+export function calculateShareReadiness(
+  profile: Partial<CreatorProfile>,
+  integrations: PlatformIntegration[] = [],
+  services: ServicePackage[] = [],
+  portfolio: PortfolioItem[] = [],
+  isPublished = false
+): ReadinessEvaluation {
+  // Milestone 1: Display name & @username claimed (+15%)
+  const hasIdentity = Boolean(
+    profile.displayName?.trim() &&
+    profile.handle?.trim()
+  );
+
+  // Milestone 2: Editorial profile photo uploaded (+15%)
+  const hasPhoto = Boolean(
+    profile.profilePhotoUrl ||
+    profile.profilePhoto ||
+    profile.avatarUrl ||
+    profile.avatar
+  );
+
+  // Milestone 3: Bio & primary niche category selected (+15%)
+  const hasBioAndCategory = Boolean(
+    profile.bio?.trim() &&
+    (profile.category || (profile.categories && profile.categories.length > 0))
+  );
+
+  // At least 1 valid social channel URL
+  const hasValidSocialChannelUrl = integrations.some((i) =>
+    isValidSocialUrl(i.channelUrl) ||
+    isValidSocialUrl(i.url) ||
+    (Boolean(i.handle?.trim()) && isValidSocialUrl(formatSocialChannelUrl(i.platform || i.name, i.handle)))
+  );
+
+  // Milestone 4: Platform statistics configured with valid channel URL (+15%)
+  const hasSocialStats = integrations.some(
+    (i) => Boolean(i.followers || i.metrics?.followers || i.connected)
+  ) && hasValidSocialChannelUrl;
+
+  // Milestone 5: At least 1 Collaboration Package or Starting Rate configured (+15%)
+  const hasRatesOrPackage = Boolean(
+    services.length > 0 ||
+    profile.startingRate?.trim()
+  );
+
+  // Milestone 6: At least 1 Brand Case Study added (+15%)
+  const hasCaseStudy = portfolio.length > 0;
+
+  // Milestone 7: Public profile published (+10%)
+  const hasPublishedProfile = Boolean(isPublished);
+
+  // Compute total score (0 - 100)
+  let score = 0;
+  if (hasIdentity) score += 15;
+  if (hasPhoto) score += 15;
+  if (hasBioAndCategory) score += 15;
+  if (hasSocialStats) score += 15;
+  if (hasRatesOrPackage) score += 15;
+  if (hasCaseStudy) score += 15;
+  if (hasPublishedProfile) score += 10;
+
+  // Discovery Gate:
+  // Must reach >= 70% AND meet the required anchors:
+  // Display Name/username, Bio/Niche, at least 1 valid social channel URL, and at least 1 Rate Package or Case Study
+  const hasRequiredAnchors =
+    hasIdentity &&
+    hasBioAndCategory &&
+    hasValidSocialChannelUrl &&
+    (hasRatesOrPackage || hasCaseStudy);
+
+  const isDiscoveryEligible = score >= 70 && hasRequiredAnchors;
+
+  const helperMessage =
+    "Complete at least 70% of your profile (including 1 social channel link and 1 package or case study) to unlock public Brand Discovery.";
+
+  return {
+    score,
+    hasIdentity,
+    hasPhoto,
+    hasBioAndCategory,
+    hasSocialStats,
+    hasValidSocialChannelUrl,
+    hasRatesOrPackage,
+    hasCaseStudy,
+    hasPublishedProfile,
+    isDiscoveryEligible,
+    helperMessage,
+  };
+}
+
+```
+
+---
+## FILE: `src/lib/bioCodeVerification.ts`
+```ts
+import { auth } from './firebase';
+import { generate8CharBioCode } from './readinessScore';
+
+export { generate8CharBioCode };
+
+const RAPIDAPI_IG_HOST = 'instagram-scraper-stable-api.p.rapidapi.com';
+const RAPIDAPI_IG_BASIC_ENDPOINT = `https://${RAPIDAPI_IG_HOST}/ig_get_fb_profile.php`;
+const RAPIDAPI_IG_V2_ENDPOINT = `https://${RAPIDAPI_IG_HOST}/ig_get_fb_profile_v2.php`;
+
+export function formatVerificationMetricCount(num: number | string | undefined | null): string {
+  const parsed = Number(num ?? 0);
+  if (!Number.isFinite(parsed) || parsed <= 0) return '0';
+  if (parsed >= 1_000_000) return `${(parsed / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (parsed >= 1_000) return `${(parsed / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  return String(Math.round(parsed));
+}
+
+export function normalizePlatformSlug(raw: string): string {
+  return (raw || '')
+    .trim()
+    .replace(/^(https?:\/\/)?(www\.)?(discord\.gg\/|discord\.com\/invite\/)/i, '')
+    .replace(/^https?:\/\/(www\.)?(youtube|instagram)\.com\/@?/i, '')
+    .replace(/^@+/, '')
+    .replace(/\s+/g, '')
+    .replace(/\/+$/, '')
+    .toLowerCase();
+}
+
+/**
+ * Checks whether raw bio/description text contains the exact 8-character Bio-Code
+ * using NFKC Unicode normalization and zero-width character stripping.
+ */
+export function matchesCreatorBioCode(rawText: string | null | undefined, expectedBioCode: string): boolean {
+  const expectedCode = (expectedBioCode || '').trim().toUpperCase();
+  if (!expectedCode || !/^KF-[A-HJ-NP-Z2-9]{8}$/.test(expectedCode)) {
+    return false;
+  }
+  if (!rawText || typeof rawText !== 'string') {
+    return false;
+  }
+  const expectedSuffix = expectedCode.slice(3);
+  const normalizedBio = rawText
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .toUpperCase();
+  const regex = /KF[-\u2010-\u2015\s]?([A-HJ-NP-Z2-9]{8})/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(normalizedBio)) !== null) {
+    if (match[1] === expectedSuffix) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Checks whether a UID + platform + handle is already v2-verified so live stats
+ * can be refreshed even after the creator removes the temporary Bio-Code from their bio.
+ */
+export function isHandleAlreadyLockedVerified(
+  platformId: string,
+  cleanHandleSlug: string,
+  platObj?: Record<string, any> | null,
+  explicitUid?: string
+): boolean {
+  const uid = explicitUid || auth.currentUser?.uid || '';
+  if (!uid || !cleanHandleSlug) return false;
+  const norm = normalizePlatformSlug(cleanHandleSlug);
+  if (!norm) return false;
+
+  if (
+    platObj &&
+    platObj.verificationVersion === 2 &&
+    platObj.verifiedUid === uid &&
+    String(platObj.verifiedHandle || '').toLowerCase().trim() === norm &&
+    (platObj.isVerified === true ||
+      platObj.ownershipStatus === 'ownership_verified' ||
+      platObj.verificationState === 'ownership_verified')
+  ) {
+    return true;
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(`kitfolio_verified_handle_${uid}_${platformId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (
+          parsed &&
+          parsed.verificationVersion === 2 &&
+          parsed.ownerUid === uid &&
+          parsed.verifiedUid === uid &&
+          typeof parsed.verifiedHandle === 'string' &&
+          parsed.verifiedHandle.toLowerCase().trim() === norm
+        ) {
+          return true;
+        }
+      }
+    } catch {
+      // ignore localStorage errors
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Persists or clears the UID-scoped v2 verified handle lock in localStorage.
+ */
+export function persistVerifiedHandleLock(
+  platformId: string,
+  cleanHandleSlug: string | null,
+  explicitUid?: string
+): void {
+  const uid = explicitUid || auth.currentUser?.uid || '';
+  if (typeof window === 'undefined' || !uid) return;
+  try {
+    const key = `kitfolio_verified_handle_${uid}_${platformId}`;
+    if (cleanHandleSlug) {
+      const norm = normalizePlatformSlug(cleanHandleSlug);
+      window.localStorage.setItem(
+        key,
+        JSON.stringify({
+          ownerUid: uid,
+          verifiedUid: uid,
+          verifiedHandle: norm,
+          verificationVersion: 2,
+          verifiedAt: new Date().toISOString(),
+        })
+      );
+    } else {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function extractInstagramBioAndCheckCode(
+  payload: any,
+  expectedCode: string
+): { bioText: string; matched: boolean } {
+  const cleanExpected = (expectedCode || '').trim().toUpperCase();
+  const isValidExpected = /^KF-[A-HJ-NP-Z2-9]{8}$/.test(cleanExpected);
+
+  if (!payload || typeof payload !== 'object') {
+    return { bioText: '', matched: false };
+  }
+
+  const knownBioCandidates = [
+    payload?.biography,
+    payload?.user?.biography,
+    payload?.user_data?.biography,
+    payload?.data?.biography,
+    payload?.data?.user?.biography,
+    payload?.result?.biography,
+    payload?.bio,
+    payload?.about,
+  ]
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .map((v) => v.trim());
+
+  const bioText = knownBioCandidates[0] || '';
+  if (!isValidExpected) {
+    return { bioText, matched: false };
+  }
+
+  for (const candidate of knownBioCandidates) {
+    if (matchesCreatorBioCode(candidate, cleanExpected)) {
+      return { bioText: candidate, matched: true };
+    }
+  }
+
+  try {
+    const fullJson = JSON.stringify(payload);
+    if (fullJson && matchesCreatorBioCode(fullJson, cleanExpected)) {
+      return { bioText, matched: true };
+    }
+  } catch {
+    // ignore serialization errors
+  }
+
+  return { bioText, matched: false };
+}
+
+export function extractInstagramFollowers(payload: any): { count: number; profileExists: boolean } {
+  if (!payload || typeof payload !== 'object') {
+    return { count: 0, profileExists: false };
+  }
+  const rawVal =
+    payload?.follower_count ??
+    payload?.edge_followed_by?.count ??
+    payload?.user?.follower_count ??
+    payload?.user_data?.follower_count ??
+    payload?.data?.follower_count ??
+    payload?.data?.user?.follower_count ??
+    payload?.result?.follower_count ??
+    payload?.followers;
+  const num = rawVal !== undefined && rawVal !== null && rawVal !== '' ? Number(rawVal) : NaN;
+  const count = !Number.isNaN(num) && num >= 0 ? num : 0;
+  const profileExists = Boolean(
+    payload?.pk ||
+      payload?.fbid_v2 ||
+      payload?.id ||
+      payload?.user?.pk ||
+      payload?.user_data?.pk ||
+      payload?.data?.pk ||
+      payload?.data?.user?.pk ||
+      count > 0
+  );
+  return { count, profileExists };
+}
+
+export interface PlatformVerificationResult {
+  ok: boolean;
+  verified: boolean;
+  alreadyLocked?: boolean;
+  platform: 'youtube' | 'instagram' | 'discord';
+  handle: string;
+  channelUrl: string;
+  followers: string;
+  avgViews?: string;
+  reachOrViews?: string;
+  channelTitle?: string;
+  videoCount?: number;
+  serverName?: string;
+  guildDescription?: string;
+  serverIconUrl?: string;
+  totalMembers?: number;
+  onlineMembers?: number;
+  detectedBio?: string;
+  verificationMethod: string;
+  ownershipStatus: 'ownership_verified' | 'public_stats' | 'indeterminate';
+  verifiedHandle: string;
+  verifiedUid: string;
+  verifiedAt: string;
+  lastSyncedAt: string;
+  error?: string;
+}
+
+/**
+ * Verifies a YouTube @handle using YouTube Data API v3 (`forHandle`) and checks
+ * the channel description for the creator's deterministic KF-XXXXXXXX Bio-Code.
+ */
+export async function verifyYouTubeHandleWithBioCode(params: {
+  handle: string;
+  expectedBioCode: string;
+  apiKey?: string;
+  existingPlatform?: Record<string, any> | null;
+  uid?: string;
+}): Promise<PlatformVerificationResult> {
+  const uid = params.uid || auth.currentUser?.uid || '';
+  const cleanSlug = normalizePlatformSlug(params.handle);
+  const nowIso = new Date().toISOString();
+
+  if (!cleanSlug) {
+    return {
+      ok: false,
+      verified: false,
+      platform: 'youtube',
+      handle: '',
+      channelUrl: '',
+      followers: '0',
+      verificationMethod: 'youtube_api_unverified',
+      ownershipStatus: 'indeterminate',
+      verifiedHandle: '',
+      verifiedUid: '',
+      verifiedAt: '',
+      lastSyncedAt: nowIso,
+      error: 'Please enter a valid YouTube @handle.',
+    };
+  }
+
+  const savedKey =
+    typeof window !== 'undefined' && uid
+      ? (window.localStorage.getItem(`kitfolio_yt_custom_key_${uid}`) ||
+          window.localStorage.getItem('kitfolio_yt_custom_key') ||
+          '').trim()
+      : '';
+  const envKey = String((import.meta as any).env?.VITE_YOUTUBE_API_KEY || '').trim();
+  const activeKey = (params.apiKey || '').trim() || savedKey || envKey;
+
+  if (!activeKey) {
+    return {
+      ok: false,
+      verified: false,
+      platform: 'youtube',
+      handle: `@${cleanSlug}`,
+      channelUrl: `https://www.youtube.com/@${cleanSlug}`,
+      followers: '0',
+      verificationMethod: 'youtube_api_unverified',
+      ownershipStatus: 'indeterminate',
+      verifiedHandle: '',
+      verifiedUid: '',
+      verifiedAt: '',
+      lastSyncedAt: nowIso,
+      error: 'Missing YouTube Data API v3 key (VITE_YOUTUBE_API_KEY or custom key).',
+    };
+  }
+
+  const alreadyLocked = isHandleAlreadyLockedVerified('youtube', cleanSlug, params.existingPlatform, uid);
+  const apiUrl = `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&forHandle=${encodeURIComponent(
+    cleanSlug
+  )}&key=${encodeURIComponent(activeKey)}`;
+
+  const res = await fetch(apiUrl);
+  const data = await res.json().catch(() => null);
+
+  if (!res.ok || !data?.items?.length) {
+    return {
+      ok: false,
+      verified: false,
+      platform: 'youtube',
+      handle: `@${cleanSlug}`,
+      channelUrl: `https://www.youtube.com/@${cleanSlug}`,
+      followers: '0',
+      verificationMethod: 'youtube_api_unverified',
+      ownershipStatus: 'indeterminate',
+      verifiedHandle: '',
+      verifiedUid: '',
+      verifiedAt: '',
+      lastSyncedAt: nowIso,
+      error: data?.error?.message || `No YouTube channel found for @${cleanSlug}.`,
+    };
+  }
+
+  const channel = data.items[0];
+  const subCount = Number(channel?.statistics?.subscriberCount || 0);
+  const viewCount = Number(channel?.statistics?.viewCount || 0);
+  const videoCount = Number(channel?.statistics?.videoCount || 0);
+  const title = String(channel?.snippet?.title || cleanSlug);
+  const description = String(channel?.snippet?.description || '');
+
+  const formattedSubs = formatVerificationMetricCount(subCount);
+  const formattedTotalViews = formatVerificationMetricCount(viewCount);
+  const avgViews = videoCount > 0 ? formatVerificationMetricCount(Math.round(viewCount / videoCount)) : formattedTotalViews;
+
+  const isVerified = alreadyLocked || matchesCreatorBioCode(description, params.expectedBioCode);
+  const verifiedAt = alreadyLocked
+    ? String(params.existingPlatform?.verifiedAt || nowIso)
+    : isVerified
+    ? nowIso
+    : '';
+
+  if (isVerified) {
+    persistVerifiedHandleLock('youtube', cleanSlug, uid);
+  } else {
+    persistVerifiedHandleLock('youtube', null, uid);
+  }
+
+  return {
+    ok: true,
+    verified: isVerified,
+    alreadyLocked,
+    platform: 'youtube',
+    handle: `@${cleanSlug}`,
+    channelUrl: `https://www.youtube.com/@${cleanSlug}`,
+    followers: formattedSubs,
+    avgViews,
+    reachOrViews: formattedTotalViews,
+    channelTitle: title,
+    videoCount,
+    detectedBio: description,
+    verificationMethod: isVerified ? 'youtube_api_biocode' : 'youtube_api_unverified',
+    ownershipStatus: isVerified ? 'ownership_verified' : 'public_stats',
+    verifiedHandle: isVerified ? cleanSlug : '',
+    verifiedUid: isVerified ? uid : '',
+    verifiedAt,
+    lastSyncedAt: nowIso,
+  };
+}
+
+/**
+ * Verifies an Instagram @handle using the 3-step RapidAPI fallback cascade
+ * (ig_get_fb_profile.php basic -> ig_get_fb_profile_v2.php -> full ig_get_fb_profile.php)
+ * and scans the returned biography for the creator's deterministic KF-XXXXXXXX Bio-Code.
+ */
+export async function verifyInstagramHandleWithBioCode(params: {
+  handle: string;
+  expectedBioCode: string;
+  rapidApiKey?: string;
+  existingPlatform?: Record<string, any> | null;
+  uid?: string;
+}): Promise<PlatformVerificationResult> {
+  const uid = params.uid || auth.currentUser?.uid || '';
+  const cleanHandle = normalizePlatformSlug(params.handle);
+  const nowIso = new Date().toISOString();
+  const defaultUrl = cleanHandle ? `https://www.instagram.com/${cleanHandle}` : '';
+
+  if (!cleanHandle) {
+    return {
+      ok: false,
+      verified: false,
+      platform: 'instagram',
+      handle: '',
+      channelUrl: '',
+      followers: '0',
+      verificationMethod: 'instagram_api_unverified',
+      ownershipStatus: 'indeterminate',
+      verifiedHandle: '',
+      verifiedUid: '',
+      verifiedAt: '',
+      lastSyncedAt: nowIso,
+      error: 'Please enter a valid Instagram @handle.',
+    };
+  }
+
+  const localKey =
+    typeof window !== 'undefined' && uid
+      ? (window.localStorage.getItem(`kitfolio_ig_rapidapi_key_${uid}`) || '').trim()
+      : '';
+  const envKey = String((import.meta as any).env?.VITE_INSTAGRAM_RAPIDAPI_KEY || '').trim();
+  const activeIgKey = (params.rapidApiKey || '').trim() || localKey || envKey;
+
+  if (!activeIgKey) {
+    return {
+      ok: false,
+      verified: false,
+      platform: 'instagram',
+      handle: `@${cleanHandle}`,
+      channelUrl: defaultUrl,
+      followers: '0',
+      verificationMethod: 'instagram_api_unverified',
+      ownershipStatus: 'indeterminate',
+      verifiedHandle: '',
+      verifiedUid: '',
+      verifiedAt: '',
+      lastSyncedAt: nowIso,
+      error: 'Missing Instagram RapidAPI key (VITE_INSTAGRAM_RAPIDAPI_KEY or custom key).',
+    };
+  }
+
+  const alreadyLocked = isHandleAlreadyLockedVerified('instagram', cleanHandle, params.existingPlatform, uid);
+
+  // Step A: ig_get_fb_profile.php with data='basic'
+  const formA = new FormData();
+  formA.append('data', 'basic');
+  formA.append('username_or_url', cleanHandle);
+  const resA = await fetch(RAPIDAPI_IG_BASIC_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'x-rapidapi-host': RAPIDAPI_IG_HOST,
+      'x-rapidapi-key': activeIgKey,
+    },
+    body: formA,
+  });
+
+  const dataA = await resA.json().catch(() => null);
+  if (!resA.ok || resA.status === 429 || resA.status === 403 || !dataA) {
+    return {
+      ok: false,
+      verified: false,
+      platform: 'instagram',
+      handle: `@${cleanHandle}`,
+      channelUrl: defaultUrl,
+      followers: '0',
+      verificationMethod: 'instagram_api_unverified',
+      ownershipStatus: 'indeterminate',
+      verifiedHandle: '',
+      verifiedUid: '',
+      verifiedAt: '',
+      lastSyncedAt: nowIso,
+      error: `API Error ${resA.status || 'Network'}: ${dataA?.message || dataA?.error || 'Could not reach Instagram API.'}`,
+    };
+  }
+
+  const metricsA = extractInstagramFollowers(dataA);
+  let liveFollowers = metricsA.count;
+  let isValidProfile = metricsA.profileExists;
+  const scanA = extractInstagramBioAndCheckCode(dataA, params.expectedBioCode);
+  let detectedBioText = scanA.bioText;
+  let codeMatched = alreadyLocked || scanA.matched;
+
+  // Step B: 1100ms delay -> ig_get_fb_profile_v2.php
+  if (!codeMatched && isValidProfile) {
+    await new Promise((r) => setTimeout(r, 1100));
+    try {
+      const formB = new FormData();
+      formB.append('username_or_url', cleanHandle);
+      const resB = await fetch(RAPIDAPI_IG_V2_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'x-rapidapi-host': RAPIDAPI_IG_HOST,
+          'x-rapidapi-key': activeIgKey,
+        },
+        body: formB,
+      });
+      if (resB.ok) {
+        const dataB = await resB.json().catch(() => null);
+        if (dataB) {
+          const metricsB = extractInstagramFollowers(dataB);
+          if (liveFollowers === 0 && metricsB.count > 0) liveFollowers = metricsB.count;
+          if (metricsB.profileExists) isValidProfile = true;
+          const scanB = extractInstagramBioAndCheckCode(dataB, params.expectedBioCode);
+          if (scanB.bioText) detectedBioText = scanB.bioText;
+          if (scanB.matched) codeMatched = true;
+        }
+      }
+    } catch {
+      // continue to Step C
+    }
+  }
+
+  // Step C: 1100ms delay -> ig_get_fb_profile.php full profile
+  if (!codeMatched && isValidProfile) {
+    await new Promise((r) => setTimeout(r, 1100));
+    try {
+      const formC = new FormData();
+      formC.append('username_or_url', cleanHandle);
+      const resC = await fetch(RAPIDAPI_IG_BASIC_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'x-rapidapi-host': RAPIDAPI_IG_HOST,
+          'x-rapidapi-key': activeIgKey,
+        },
+        body: formC,
+      });
+      if (resC.ok) {
+        const dataC = await resC.json().catch(() => null);
+        if (dataC) {
+          const metricsC = extractInstagramFollowers(dataC);
+          if (liveFollowers === 0 && metricsC.count > 0) liveFollowers = metricsC.count;
+          if (metricsC.profileExists) isValidProfile = true;
+          const scanC = extractInstagramBioAndCheckCode(dataC, params.expectedBioCode);
+          if (scanC.bioText) detectedBioText = scanC.bioText;
+          if (scanC.matched) codeMatched = true;
+        }
+      }
+    } catch {
+      // continue with existing metrics
+    }
+  }
+
+  if (!isValidProfile) {
+    return {
+      ok: false,
+      verified: false,
+      platform: 'instagram',
+      handle: `@${cleanHandle}`,
+      channelUrl: defaultUrl,
+      followers: '0',
+      verificationMethod: 'instagram_api_unverified',
+      ownershipStatus: 'indeterminate',
+      verifiedHandle: '',
+      verifiedUid: '',
+      verifiedAt: '',
+      lastSyncedAt: nowIso,
+      error: `Instagram handle @${cleanHandle} not found or returned empty profile.`,
+    };
+  }
+
+  const verifiedAt = alreadyLocked
+    ? String(params.existingPlatform?.verifiedAt || nowIso)
+    : codeMatched
+    ? nowIso
+    : '';
+
+  if (codeMatched) {
+    persistVerifiedHandleLock('instagram', cleanHandle, uid);
+  } else {
+    persistVerifiedHandleLock('instagram', null, uid);
+  }
+
+  return {
+    ok: true,
+    verified: codeMatched,
+    alreadyLocked,
+    platform: 'instagram',
+    handle: `@${cleanHandle}`,
+    channelUrl: defaultUrl,
+    followers: formatVerificationMetricCount(liveFollowers),
+    detectedBio: detectedBioText,
+    verificationMethod: codeMatched ? 'instagram_api_biocode' : 'instagram_api_unverified',
+    ownershipStatus: codeMatched ? 'ownership_verified' : 'public_stats',
+    verifiedHandle: codeMatched ? cleanHandle : '',
+    verifiedUid: codeMatched ? uid : '',
+    verifiedAt,
+    lastSyncedAt: nowIso,
+  };
+}
+
+/**
+ * Verifies a Discord server invite code via Discord API v9 (`?with_counts=true`)
+ * and scans guild name/description for the creator's deterministic KF-XXXXXXXX Bio-Code.
+ */
+export async function verifyDiscordInviteWithBioCode(params: {
+  inviteCodeOrUrl: string;
+  expectedBioCode: string;
+  existingPlatform?: Record<string, any> | null;
+  uid?: string;
+}): Promise<PlatformVerificationResult> {
+  const uid = params.uid || auth.currentUser?.uid || '';
+  const cleanCode = (params.inviteCodeOrUrl || '')
+    .trim()
+    .replace(/^(https?:\/\/)?(www\.)?(discord\.gg\/|discord\.com\/invite\/)/i, '')
+    .split(/[?#/\s]/)[0];
+  const cleanCodeLower = cleanCode.toLowerCase();
+  const nowIso = new Date().toISOString();
+
+  if (!cleanCode) {
+    return {
+      ok: false,
+      verified: false,
+      platform: 'discord',
+      handle: '',
+      channelUrl: '',
+      followers: '0',
+      verificationMethod: 'discord_api_unverified',
+      ownershipStatus: 'indeterminate',
+      verifiedHandle: '',
+      verifiedUid: '',
+      verifiedAt: '',
+      lastSyncedAt: nowIso,
+      error: 'Please enter a valid Discord invite link or code.',
+    };
+  }
+
+  const alreadyLocked = isHandleAlreadyLockedVerified('discord', cleanCodeLower, params.existingPlatform, uid);
+  const endpoint = `https://discord.com/api/v9/invites/${encodeURIComponent(cleanCode)}?with_counts=true`;
+  const response = await fetch(endpoint);
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok || !data?.guild?.id) {
+    return {
+      ok: false,
+      verified: false,
+      platform: 'discord',
+      handle: cleanCode,
+      channelUrl: `https://discord.gg/${cleanCode}`,
+      followers: '0',
+      verificationMethod: 'discord_api_unverified',
+      ownershipStatus: 'indeterminate',
+      verifiedHandle: '',
+      verifiedUid: '',
+      verifiedAt: '',
+      lastSyncedAt: nowIso,
+      error: data?.message || `Invalid or expired Discord invite code (${cleanCode}).`,
+    };
+  }
+
+  const serverName = String(data?.guild?.name ?? '');
+  const guildDescription = String(data?.guild?.description ?? '');
+  const totalMembers = Number(data?.approximate_member_count ?? 0);
+  const onlineMembers = Number(data?.approximate_presence_count ?? 0);
+  const serverIconUrl =
+    data?.guild?.id && data?.guild?.icon
+      ? `https://cdn.discordapp.com/icons/${data.guild.id}/${data.guild.icon}.png`
+      : '';
+
+  const isVerified =
+    alreadyLocked ||
+    matchesCreatorBioCode(serverName, params.expectedBioCode) ||
+    matchesCreatorBioCode(guildDescription, params.expectedBioCode);
+
+  const verifiedAt = alreadyLocked
+    ? String(params.existingPlatform?.verifiedAt || nowIso)
+    : isVerified
+    ? nowIso
+    : '';
+
+  if (isVerified) {
+    persistVerifiedHandleLock('discord', cleanCodeLower, uid);
+  } else {
+    persistVerifiedHandleLock('discord', null, uid);
+  }
+
+  return {
+    ok: true,
+    verified: isVerified,
+    alreadyLocked,
+    platform: 'discord',
+    handle: cleanCode,
+    channelUrl: `https://discord.gg/${cleanCode}`,
+    followers: formatVerificationMetricCount(totalMembers),
+    reachOrViews: `${onlineMembers.toLocaleString()} Online`,
+    avgViews: `${onlineMembers.toLocaleString()} Online`,
+    serverName: serverName || cleanCode,
+    guildDescription,
+    serverIconUrl,
+    totalMembers,
+    onlineMembers,
+    detectedBio: `${serverName} ${guildDescription}`.trim(),
+    verificationMethod: isVerified ? 'discord_api_biocode' : 'discord_api_unverified',
+    ownershipStatus: isVerified ? 'ownership_verified' : 'public_stats',
+    verifiedHandle: isVerified ? cleanCodeLower : '',
+    verifiedUid: isVerified ? uid : '',
+    verifiedAt,
+    lastSyncedAt: nowIso,
+  };
+}
+
+```
+
+---
+## FILE: `src/context/AuthContext.tsx`
+```tsx
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import {
+  User,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  updateProfile,
+  sendPasswordResetEmail,
+  GoogleAuthProvider,
+  signInWithPopup,
+  linkWithPopup,
+  linkWithCredential,
+  unlink,
+  EmailAuthProvider,
+  AuthCredential,
+} from 'firebase/auth';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { auth, db } from '../lib/firebase';
+import { logDiagnosticEvent, trackUsageMetric, checkAndTrackRate } from '../lib/telemetry';
+
+export interface PendingAccountConflict {
+  email: string;
+  credential: AuthCredential;
+}
+
+export interface AuthContextType {
+  user: User | null;
+  loading: boolean;
+  isGoogleLoading: boolean;
+  authError: string | null;
+  pendingConflict: PendingAccountConflict | null;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
+  signUpWithEmail: (email: string, password: string, displayName?: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
+  linkGoogleAccount: () => Promise<void>;
+  linkEmailPassword: (password: string) => Promise<void>;
+  unlinkProvider: (providerId: string) => Promise<void>;
+  resolveAccountConflict: (password: string) => Promise<void>;
+  clearPendingConflict: () => void;
+  signOutUser: () => Promise<void>;
+  sendPasswordReset: (email: string) => Promise<void>;
+  clearAuthError: () => void;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function getAuthErrorMessage(errorCode: string): string {
+  switch (errorCode) {
+    case 'auth/email-already-in-use':
+      return 'An account already exists with this email address. Please sign in instead.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/weak-password':
+      return 'Password should be at least 6 characters.';
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+    case 'auth/invalid-credential':
+      return 'Invalid email or password. Please double check and try again.';
+    case 'auth/too-many-requests':
+      return 'Access to this account has been temporarily paused due to many attempts. Please try again shortly or reset your password.';
+    case 'auth/popup-closed-by-user':
+      return 'Google sign-in window was closed before completing authorization.';
+    case 'auth/popup-blocked':
+      return 'Sign-in popup was blocked by your browser. Please allow popups for this site and try again.';
+    case 'auth/cancelled-popup-request':
+      return 'Another sign-in request is already in progress.';
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email using a different sign-in method. Please confirm your password to safely link Google to your existing profile.';
+    case 'auth/credential-already-in-use':
+      return 'This Google account is already linked to another Kitfolio profile.';
+    case 'auth/provider-already-linked':
+      return 'Google authentication is already linked to your account.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorized for Google authentication in Firebase. Please add this domain to Authorized Domains in Firebase Console.';
+    case 'auth/operation-not-allowed':
+      return 'Google sign-in provider is not enabled in Firebase Authentication. Please enable Google provider in Firebase Console.';
+    case 'auth/invalid-api-key':
+    case 'auth/app-not-authorized':
+    case 'auth/configuration-not-found':
+      return 'Firebase Authentication configuration error. Please verify your Firebase project setup and API keys.';
+    case 'auth/network-request-failed':
+      return 'Network connection error. Please verify your internet connection.';
+    default:
+      return 'Authentication failed. Please verify your credentials and try again.';
+  }
+}
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [isGoogleLoading, setIsGoogleLoading] = useState<boolean>(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [pendingConflict, setPendingConflict] = useState<PendingAccountConflict | null>(null);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      setUser(currentUser);
+      setLoading(false);
+
+      if (currentUser) {
+        // Ensure user document exists in Firestore without overwriting existing creator profile data
+        try {
+          const userDocRef = doc(db, 'users', currentUser.uid);
+          const docSnap = await getDoc(userDocRef);
+          const now = new Date().toISOString();
+          if (!docSnap.exists()) {
+            await setDoc(userDocRef, {
+              email: currentUser.email || '',
+              displayName: currentUser.displayName || '',
+              photoURL: currentUser.photoURL || '',
+              role: 'creator',
+              createdAt: now,
+              updatedAt: now,
+            });
+          } else {
+            const existing = docSnap.data();
+            await setDoc(
+              userDocRef,
+              {
+                email: currentUser.email || existing?.email || '',
+                // Preserve custom creator name/photo if already set in Firestore
+                displayName: existing?.displayName || currentUser.displayName || '',
+                photoURL: existing?.photoURL || currentUser.photoURL || '',
+                updatedAt: now,
+              },
+              { merge: true }
+            );
+          }
+        } catch {
+          // Ignore offline or initial document fetch notice
+        }
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const clearAuthError = () => {
+    setAuthError(null);
+  };
+
+  const clearPendingConflict = () => {
+    setPendingConflict(null);
+    setAuthError(null);
+  };
+
+  const signInWithEmail = async (email: string, password: string) => {
+    setAuthError(null);
+    const rate = checkAndTrackRate('auth_attempts', {
+      maxAllowed: 8,
+      windowSeconds: 60,
+      label: 'Authentication Attempts',
+    });
+    if (rate.isExcessive) {
+      const throttledMsg = 'Too many authentication attempts. Please wait a moment before trying again.';
+      setAuthError(throttledMsg);
+      throw new Error(throttledMsg);
+    }
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+      trackUsageMetric('auth_sign_in_success');
+    } catch (err: any) {
+      logDiagnosticEvent('auth', 'Email sign-in failure', 'error', err);
+      const message = getAuthErrorMessage(err?.code || '');
+      setAuthError(message);
+      throw new Error(message);
+    }
+  };
+
+  const signUpWithEmail = async (email: string, password: string, displayName?: string) => {
+    setAuthError(null);
+    const rate = checkAndTrackRate('auth_attempts', {
+      maxAllowed: 8,
+      windowSeconds: 60,
+      label: 'Authentication Attempts',
+    });
+    if (rate.isExcessive) {
+      const throttledMsg = 'Too many registration attempts. Please wait a moment before trying again.';
+      setAuthError(throttledMsg);
+      throw new Error(throttledMsg);
+    }
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      trackUsageMetric('auth_sign_up_success');
+      if (displayName && displayName.trim()) {
+        await updateProfile(userCredential.user, {
+          displayName: displayName.trim(),
+        });
+      }
+
+      // Record profile in Firestore
+      try {
+        const now = new Date().toISOString();
+        await setDoc(doc(db, 'users', userCredential.user.uid), {
+          email: userCredential.user.email || '',
+          displayName: displayName?.trim() || '',
+          photoURL: '',
+          role: 'creator',
+          createdAt: now,
+          updatedAt: now,
+        });
+      } catch (dbErr) {
+        logDiagnosticEvent('firestore', 'Initial user doc creation notice', 'warn', dbErr);
+      }
+    } catch (err: any) {
+      logDiagnosticEvent('auth', 'Email sign-up failure', 'error', err);
+      const message = getAuthErrorMessage(err?.code || '');
+      setAuthError(message);
+      throw new Error(message);
+    }
+  };
+
+  const signInWithGoogle = async (): Promise<void> => {
+    setAuthError(null);
+    setIsGoogleLoading(true);
+    const rate = checkAndTrackRate('auth_attempts', {
+      maxAllowed: 8,
+      windowSeconds: 60,
+      label: 'Authentication Attempts',
+    });
+    if (rate.isExcessive) {
+      setIsGoogleLoading(false);
+      const throttledMsg = 'Too many authentication attempts. Please wait a moment before trying again.';
+      setAuthError(throttledMsg);
+      throw new Error(throttledMsg);
+    }
+
+    // Request only the minimum identity information: profile and email
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+
+    try {
+      await signInWithPopup(auth, provider);
+      trackUsageM

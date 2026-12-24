@@ -1,0 +1,397 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kredo — Rohan Verma (@rohanframes) Mobile Media Kit</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="dc1848f713084b71===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#09090B',
+        'on-surface': '#FAFAFA',
+        'surface-container': '#131316',
+        'on-surface-container': '#FAFAFA',
+        'surface-elevated': '#18181B',
+        'on-surface-elevated': '#FAFAFA',
+        'on-surface-muted': '#A1A1AA',
+        'on-surface-subtle': '#71717A',
+        'primary': '#FFFFFF',
+        'on-primary': '#09090B',
+        'secondary': '#18181B',
+        'on-secondary': '#FAFAFA',
+        'verified': '#00E599',
+        'on-verified': '#09090B',
+        'verified-surface': '#0A241B',
+        'outline': '#252529',
+        'outline-subtle': '#202024',
+        'outline-strong': '#36363C',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"JetBrains Mono"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-xl': ['48px', { lineHeight: '52px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg': ['36px', { lineHeight: '40px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-sm': ['15px', { lineHeight: '20px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+        'mono-xs': ['11px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-screen flex flex-col bg-surface text-on-surface overflow-x-hidden">
+
+    <!-- Top Floating Glass Bar -->
+    <header class="sticky top-0 z-30 border-b border-outline bg-surface/85 backdrop-blur-md">
+      <div class="px-gutter-md h-14 flex items-center justify-between gap-gutter-sm">
+        <a href="../discover-talent-mobile/DiscoverTalentMobile.html" class="flex items-center gap-2 shrink-0">
+          <span class="w-7 h-7 rounded-sm bg-surface-elevated border border-outline-strong flex items-center justify-center">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3.5 2.5V13.5M3.5 8L11.5 2.5M6.5 6.2L12 13.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"></path>
+            </svg>
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Kredo</span>
+            <span class="w-1.5 h-1.5 rounded-full bg-verified" aria-hidden="true"></span>
+          </span>
+        </a>
+
+        <!-- INR / USD Pill Toggle -->
+        <div role="group" aria-label="Currency selector" class="inline-flex items-center p-1 rounded-full bg-surface-elevated border border-outline-subtle shrink-0">
+          <button type="button" id="m-btn-inr" class="px-2.5 py-1 rounded-full bg-primary text-on-primary font-mono text-mono-xs transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="mono-xs">INR ₹</span>
+          </button>
+          <button type="button" id="m-btn-usd" class="px-2.5 py-1 rounded-full text-on-surface-muted font-mono text-mono-xs transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="mono-xs">USD $</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Single-Column Bento Stack -->
+    <main class="flex-1 px-gutter-md pt-gutter-md pb-24 flex flex-col gap-gutter-md">
+
+      <!-- 1. Hero Identity Bento Card -->
+      <section data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" aria-label="Creator Identity" class="bg-surface-container border border-outline rounded-lg p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBETn6hdvDzA6F_bzG8MM2F4-l8rQZOSjnbwUODhER0R6ZdZY07hdOoluYJpGVZ6lIOSB9OA7kaIhUvXmu0ko4W5MYlBocRSX2ErpS0eC7FLAiHceiLz1nfjG_9KKD9jaWefXFxvrZutCw8LTZUqQueSIBu7TP38VVl_5cdkI1e-ySiruzDxQPt-L_wgHvrAvNZ1JCXp8vxCla60s8EQSYFI_oOmyr57N_l_m_KKG1Omy7yyW0L" alt="Rohan Verma studio portrait" class="w-16 h-16 rounded-md object-cover border border-outline-strong shrink-0" data-stitch-original-src="5d29742be59471fb===../../images/avatar_rohan.jpg">
+          <div class="flex flex-col gap-1 min-w-0">
+            <h1 class="font-headline text-display-lg-mobile text-on-surface" data-design-text-token="display-lg-mobile">Rohan Verma</h1>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-mono text-mono-sm text-on-surface-muted" data-design-text-token="mono-sm">@rohanframes</span>
+              <span class="font-mono text-mono-sm text-on-surface-subtle" aria-hidden="true">·</span>
+              <span class="font-mono text-mono-sm text-on-surface-muted" data-design-text-token="mono-sm">Bengaluru, IN</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-verified-surface border border-verified/30 text-verified">
+            <span class="w-2 h-2 rounded-full bg-verified animate-pulse" aria-hidden="true"></span>
+            <span class="font-mono text-mono-xs uppercase" data-design-text-token="mono-xs">VERIFIED LIVE · SYNCED 4M AGO</span>
+          </span>
+        </div>
+
+        <p class="font-body text-body-sm text-on-surface-muted text-pretty" data-design-text-token="body-sm">
+          Cinematography-first tech reviews, camera rig breakdowns, and Formula 1 paddock storytelling from Bengaluru.
+        </p>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="px-2.5 py-0.5 rounded-full bg-surface-elevated border border-outline-subtle font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">Tech</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-surface-elevated border border-outline-subtle font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">Filmmaking</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-surface-elevated border border-outline-subtle font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">F1</span>
+        </div>
+      </section>
+
+      <!-- 2. 2x2 KPI Grid Bento Card -->
+      <section data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" aria-label="Verified Reach Summary" class="bg-surface-container border border-outline rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">VERIFIED METRICS</span>
+          <span class="w-2 h-2 rounded-full bg-verified" aria-hidden="true"></span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-3 flex flex-col gap-gutter-xs">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">TOTAL REACH</span>
+            <span class="font-mono text-mono-lg text-on-surface tabular-nums" data-design-text-token="mono-lg">486.2K</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-3 flex flex-col gap-gutter-xs">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">AVG ENG.</span>
+            <span class="font-mono text-mono-lg text-on-surface tabular-nums" data-design-text-token="mono-lg">6.1%</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-3 flex flex-col gap-gutter-xs">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">STARTING AT</span>
+            <span class="font-mono text-mono-lg text-on-surface tabular-nums" data-design-text-token="mono-lg" data-price-inr="₹25,000" data-price-usd="$300">₹25,000</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-3 flex flex-col gap-gutter-xs">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">RESPONSE</span>
+            <span class="font-mono text-mono-lg text-on-surface tabular-nums" data-design-text-token="mono-lg">&lt; 4 hrs</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Platform Proof Cards (Stacked Single Column) -->
+      <article class="bg-surface-container border border-outline rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+        <header class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-md bg-surface-elevated border border-outline-subtle flex items-center justify-center shrink-0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M21.58 7.19C21.35 6.33 20.67 5.65 19.81 5.42C18.25 5 12 5 12 5C12 5 5.75 5 4.19 5.42C3.33 5.65 2.65 6.33 2.42 7.19C2 8.75 2 12 2 12C2 12 2 15.25 2.42 16.81C2.65 17.67 3.33 18.35 4.19 18.58C5.75 19 12 19 12 19C12 19 18.25 19 19.81 18.58C20.67 18.35 21.35 17.67 21.58 16.81C22 15.25 22 12 22 12C22 12 22 8.75 21.58 7.19Z" stroke="#FAFAFA" stroke-width="1.75"></path>
+                <path d="M10 15L15 12L10 9V15Z" fill="#FAFAFA"></path>
+              </svg>
+            </span>
+            <div class="flex flex-col">
+              <h2 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">YouTube</h2>
+              <span class="font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">@rohanframes</span>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-1 text-verified">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">check_circle</span>
+            <span class="font-mono text-mono-xs uppercase" data-design-text-token="mono-xs">VERIFIED</span>
+          </span>
+        </header>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-3 flex flex-col gap-1">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">SUBSCRIBERS</span>
+            <span class="font-mono text-mono-lg text-on-surface tabular-nums" data-design-text-token="mono-lg">248K</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-3 flex flex-col gap-1">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">AVG VIEWS</span>
+            <span class="font-mono text-mono-lg text-on-surface tabular-nums" data-design-text-token="mono-lg">92K</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="bg-surface-container border border-outline rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+        <header class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-md bg-surface-elevated border border-outline-subtle flex items-center justify-center shrink-0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="5" stroke="#FAFAFA" stroke-width="1.75"></rect>
+                <circle cx="12" cy="12" r="4" stroke="#FAFAFA" stroke-width="1.75"></circle>
+                <circle cx="17.5" cy="6.5" r="1" fill="#FAFAFA"></circle>
+              </svg>
+            </span>
+            <div class="flex flex-col">
+              <h2 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Instagram</h2>
+              <span class="font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">@rohan.frames</span>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-1 text-verified">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">check_circle</span>
+            <span class="font-mono text-mono-xs uppercase" data-design-text-token="mono-xs">VERIFIED</span>
+          </span>
+        </header>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-3 flex flex-col gap-1">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">FOLLOWERS</span>
+            <span class="font-mono text-mono-lg text-on-surface tabular-nums" data-design-text-token="mono-lg">214K</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-3 flex flex-col gap-1">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">ENG. RATE</span>
+            <span class="font-mono text-mono-lg text-on-surface tabular-nums" data-design-text-token="mono-lg">5.8%</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="bg-surface-container border border-outline rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+        <header class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-md bg-surface-elevated border border-outline-subtle flex items-center justify-center shrink-0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M18.5 6.5C17.2 5.9 15.8 5.5 14.3 5.2L13.8 6.3C12.6 6.1 11.4 6.1 10.2 6.3L9.7 5.2C8.2 5.5 6.8 5.9 5.5 6.5C3.5 9.5 2.9 12.4 3.2 15.3C4.8 16.5 6.4 17.2 8 17.7L8.9 16.4C8.1 16.1 7.4 15.7 6.8 15.2M17.2 15.2C16.6 15.7 15.9 16.1 15.1 16.4L16 17.7C17.6 17.2 19.2 16.5 20.8 15.3C21.1 12.4 20.5 9.5 18.5 6.5Z" stroke="#FAFAFA" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+                <circle cx="9.2" cy="12" r="1.2" fill="#FAFAFA"></circle>
+                <circle cx="14.8" cy="12" r="1.2" fill="#FAFAFA"></circle>
+              </svg>
+            </span>
+            <div class="flex flex-col">
+              <h2 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Discord</h2>
+              <span class="font-mono text-mono-xs text-on-surface-muted" data-design-text-token="mono-xs">Frames Studio</span>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-1 text-verified">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">check_circle</span>
+            <span class="font-mono text-mono-xs uppercase" data-design-text-token="mono-xs">VERIFIED</span>
+          </span>
+        </header>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-3 flex flex-col gap-1">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">MEMBERS</span>
+            <span class="font-mono text-mono-lg text-on-surface tabular-nums" data-design-text-token="mono-lg">24.2K</span>
+          </div>
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-3 flex flex-col gap-1">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">ONLINE NOW</span>
+            <span class="font-mono text-mono-lg text-on-surface tabular-nums" data-design-text-token="mono-lg">1,420</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- 4. Collaboration Rate Card -->
+      <section aria-label="Collaboration Rate Card" class="bg-surface-container border border-outline rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Collaboration Rates</h2>
+          <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">Q4 2026</span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-3 flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col min-w-0">
+              <span class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">YouTube Integration</span>
+              <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">60–90s segment + UTM link</span>
+            </div>
+            <span class="font-mono text-mono-md text-on-surface tabular-nums shrink-0" data-design-text-token="mono-md" data-price-inr="₹45,000" data-price-usd="$540">₹45,000</span>
+          </div>
+
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-3 flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col min-w-0">
+              <span class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">IG Reel + 3 Stories</span>
+              <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">4K vertical cut + link sticker</span>
+            </div>
+            <span class="font-mono text-mono-md text-on-surface tabular-nums shrink-0" data-design-text-token="mono-md" data-price-inr="₹25,000" data-price-usd="$300">₹25,000</span>
+          </div>
+
+          <div class="bg-surface-elevated border border-outline-subtle rounded-md p-3 flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col min-w-0">
+              <span class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Full Launch Bundle</span>
+              <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">YT + IG + Discord spotlight</span>
+            </div>
+            <span class="font-mono text-mono-md text-on-surface tabular-nums shrink-0" data-design-text-token="mono-md" data-price-inr="₹62,000" data-price-usd="$745">₹62,000</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Featured Case Study Card -->
+      <section aria-label="Featured Case Studies" class="bg-surface-container border border-outline rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Featured Case Studies</h2>
+          <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">2 DELIVERED</span>
+        </div>
+
+        <article class="bg-surface-elevated border border-outline-subtle rounded-md overflow-hidden flex flex-col">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrC1OVpUubED6Y0NnEWsAtslCq0EM8h42BFed9MtJ1HINm_zAUIKonftUdzmW7IMJZQ0O-3pSD41SBfFrCsrJBNuTCD9YGwjzZE4JRHWJg80CPAi7_jttyyw4iAhpKsYaoI0wq50gTMj2sSqOFH_uqSgTAogzjGt_t1tFONVtLD5iMvhcOBkIsxqU45XU74tMxG_r-W9VDw_zf5n-YkwZCW5qdCxnO-uDcJ8mADWwktwzZ7nwLN8vdbuwA" alt="Sony Alpha ZV-E10 II cinema rig field test" class="w-full aspect-video object-cover border-b border-outline-subtle" data-stitch-original-src="2b4cf184829ab3cf===../../images/case_study_sony.jpg">
+          <div class="p-3 flex flex-col gap-2">
+            <span class="font-mono text-mono-xs text-on-surface-muted uppercase" data-design-text-token="mono-xs">SONY INDIA</span>
+            <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">ZV-E10 II Creator Field Test in Bengaluru</h3>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-surface border border-outline-subtle font-mono text-mono-xs text-on-surface tabular-nums" data-design-text-token="mono-xs">184K Views</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-surface border border-outline-subtle font-mono text-mono-xs text-on-surface tabular-nums" data-design-text-token="mono-xs">4.9% CTR</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+    </main>
+
+    <!-- Sleek Frosted-Glass Sticky Bottom Bar -->
+    <footer class="fixed bottom-0 inset-x-0 z-40 border-t border-outline bg-surface/85 backdrop-blur-md px-gutter-md py-3">
+      <div class="grid grid-cols-2 gap-gutter-sm">
+        <!-- COMPONENT: button-with-icon -->
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded bg-secondary text-on-secondary border border-outline-strong font-label text-label-lg">
+          <span class="material-symbols-outlined text-body-md text-on-surface-muted" aria-hidden="true">download</span>
+          <span data-design-text-token="label-lg">Download PDF</span>
+        </button>
+
+        <!-- COMPONENT: button-primary -->
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg">
+          <span data-design-text-token="label-lg">Pitch Creator</span>
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      const btnInr = document.getElementById('m-btn-inr');
+      const btnUsd = document.getElementById('m-btn-usd');
+      const priceEls = document.querySelectorAll('[data-price-inr]');
+      function setCurrency(mode) {
+        const isInr = mode === 'INR';
+        priceEls.forEach(function (el) {
+          el.textContent = isInr ? el.getAttribute('data-price-inr') : el.getAttribute('data-price-usd');
+        });
+        if (isInr) {
+          btnInr.className = 'px-2.5 py-1 rounded-full bg-primary text-on-primary font-mono text-mono-xs transition-colors duration-state-change ease-state-change';
+          btnUsd.className = 'px-2.5 py-1 rounded-full text-on-surface-muted font-mono text-mono-xs transition-colors duration-state-change ease-state-change';
+        } else {
+          btnUsd.className = 'px-2.5 py-1 rounded-full bg-primary text-on-primary font-mono text-mono-xs transition-colors duration-state-change ease-state-change';
+          btnInr.className = 'px-2.5 py-1 rounded-full text-on-surface-muted font-mono text-mono-xs transition-colors duration-state-change ease-state-change';
+        }
+      }
+      if (btnInr && btnUsd) {
+        btnInr.addEventListener('click', function () { setCurrency('INR'); });
+        btnUsd.addEventListener('click', function () { setCurrency('USD'); });
+      }
+    })();
+  </script>
+
+
+</body></html>

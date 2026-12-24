@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Verified telemetry + plan fields that clients must never set or change.
+    // The Admin SDK owns these fields; clients are locked out on both create
+    // and update.
+    function lockedTelemetryFields() {
+      return ['isPlatformVerified', 'totalFollowers', 'avgEngagementRate',
+        'handleVerificationStatus', 'plan', 'planExpiresAt'];
+    }
+
+    // On create, none of the locked fields may be set to a verified / non-empty value.
+    function createIsClean(data) {
+      return (data.isPlatformVerified == null || data.isPlatformVerified == false) &&
+        (data.totalFollowers == null || data.totalFollowers == 0) &&
+        (data.avgEngagementRate == null || data.avgEngagementRate == '') &&
+        (data.handleVerificationStatus == null || data.handleVerificationStatus == '') &&
+        (data.plan == null || data.plan == '') &&
+        (data.planExpiresAt == null || data.planExpiresAt == '');
+    }
+
+    function allPlatformsUnverified(platforms) {
+      return platforms == null || platforms.size() == 0 || !platforms.any(p, p.verified == true);
+    }
+
+    match /creator_public/{uid} {
+      // Allow public read
+      allow get, list: if true;
+
+      // Allow owner create only if reach is 0, platforms unverified, and locked
+      // telemetry/plan fields are empty/unverified.
+      allow create: if isOwner(uid) &&
+        (request.resource.data.totalReach == null || request.resource.data.totalReach == 0) &&
+        allPlatformsUnverified(request.resource.data.platforms) &&
+        createIsClean(request.resource.data);
+
+      // Allow owner update BUT block modification of verified metrics and
+      // locked telemetry/plan fields.
+      allow update: if isOwner(uid) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'totalReach', 'lastSyncedAt', 'platforms',
+          'isPlatformVerified', 'totalFollowers', 'avgEngagementRate',
+          'handleVerificationStatus', 'plan', 'planExpiresAt'
+        ]);
+
+      allow delete: if isOwner(uid);
+    }
+
+    // Private creator profile — owner-only, not subject to anti-tamper locked fields
+    match /creator_private/{uid} {
+      allow read, create, update: if isOwner(uid);
+      allow delete: if isOwner(uid);
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid);
+      allow update: if isOwner(uid);
+      allow delete: if isOwner(uid);
+    }
+
+    match /inquiries/{inquiryId} {
+      // Admin SDK handles creation via POST /api/inquiries; clients cannot
+      // create or delete inquiries directly.
+      allow create: if false;
+      allow delete: if false;
+
+      // Owner read only.
+      allow read: if isSignedIn() && resource.data.creatorUid == request.auth.uid;
+
+      // Owner update restricted to status + internalNotes only.
+      allow update: if isSignedIn() &&
+        resource.data.creatorUid == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'internalNotes']);
+    }
+
+    // Default catch-all deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

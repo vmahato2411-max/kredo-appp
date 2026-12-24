@@ -1,0 +1,208 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated user credentials and identity profile",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["creator", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role"]
+    },
+    "CreatorPrivateProfile": {
+      "title": "CreatorPrivateProfile",
+      "description": "Private creator media-kit configuration and identity details",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "bio": { "type": "string" },
+        "location": { "type": "string" },
+        "profilePhoto": { "type": "string" },
+        "categories": { "type": "array" },
+        "services": { "type": "array" },
+        "rates": { "type": "object" },
+        "mediaKitDraft": { "type": "object" },
+        "sectionVisibility": { "type": "object" },
+        "sectionOrder": { "type": "array" },
+        "publishingStatus": { "type": "string", "enum": ["draft", "published"] },
+        "discoveryOptIn": { "type": "boolean" },
+        "coverImage": { "type": "string" },
+        "coverHeaderMedia": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["displayName", "publishingStatus"]
+    },
+    "PortfolioEntry": {
+      "title": "PortfolioEntry",
+      "description": "Creator portfolio campaign entry stored in subcollection",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "brandName": { "type": "string" },
+        "description": { "type": "string" },
+        "deliverables": { "type": "string" },
+        "campaignType": { "type": "string" },
+        "images": { "type": "array" },
+        "results": { "type": "string" },
+        "date": { "type": "string" },
+        "externalLink": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title"]
+    },
+    "CreatorPublicProfile": {
+      "title": "CreatorPublicProfile",
+      "description": "Publicly readable creator media-kit profile document published by creator",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "profilePhoto": { "type": "string" },
+        "bio": { "type": "string" },
+        "location": { "type": "string" },
+        "categories": { "type": "array" },
+        "publicSocialLinks": { "type": "array" },
+        "publicServices": { "type": "array" },
+        "publicRates": { "type": "object" },
+        "publicPortfolio": { "type": "array" },
+        "publicPartnerships": { "type": "array" },
+        "visibleSections": { "type": "array" },
+        "published": { "type": "boolean" },
+        "coverImage": { "type": "string" },
+        "coverHeaderMedia": { "type": "object" },
+        "lastUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["username", "displayName", "published", "visibleSections"]
+    },
+    "BrandInquiry": {
+      "title": "BrandInquiry",
+      "description": "Secure inbound partnership pitch from a brand visitor submitted to a creator",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string" },
+        "creatorUsername": { "type": "string" },
+        "brandName": { "type": "string" },
+        "brandEmail": { "type": "string", "format": "email" },
+        "campaignType": { "type": "string" },
+        "deliverables": { "type": "string" },
+        "budgetRange": { "type": "string" },
+        "timeline": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["new", "reviewing", "replied", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorId", "brandName", "brandEmail", "message", "status"]
+    },
+    "BrandSavedCreator": {
+      "title": "BrandSavedCreator",
+      "description": "Private bookmark and evaluation record of a creator saved by a brand",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "creatorUid": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "profilePhoto": { "type": "string" },
+        "location": { "type": "string" },
+        "categories": { "type": "array" },
+        "startingRate": { "type": "string" },
+        "platforms": { "type": "array" },
+        "shortlistGroup": { "type": "string" },
+        "privateNotes": { "type": "string" },
+        "savedAt": { "type": "string", "format": "date-time" },
+        "availability": { "type": "string" },
+        "avgEngagementRate": { "type": "string" },
+        "avgViews": { "type": "string" },
+        "topAudienceLocation": { "type": "string" },
+        "platformBreakdown": { "type": "array" },
+        "servicesSummary": { "type": "array" },
+        "lastUpdatedAt": { "type": "string" },
+        "dataSourceLabel": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorUid", "username", "displayName"]
+    },
+    "BrandShortlist": {
+      "title": "BrandShortlist",
+      "description": "Private named campaign shortlist or folder created by a brand",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name"]
+    },
+    "FeedbackSubmission": {
+      "title": "FeedbackSubmission",
+      "description": "Beta tester feedback and bug report submissions",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string" },
+        "feedbackText": { "type": "string" },
+        "bugSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ProfileReport": {
+      "title": "ProfileReport",
+      "description": "Creator profile report submitted for trust & safety review",
+      "type": "object",
+      "properties": {
+        "creatorUsername": { "type": "string" },
+        "reason": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorUsername", "details"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "User",
+      "description": "User authentication profile and role metadata"
+    },
+    "/creator_private/{uid}": {
+      "schema": "CreatorPrivateProfile",
+      "description": "Strictly private creator media kit profile, sections, rates, and publishing settings"
+    },
+    "/creator_private/{uid}/portfolio/{portfolioId}": {
+      "schema": "PortfolioEntry",
+      "description": "Private portfolio case study entries belonging exclusively to the parent creator UID"
+    },
+    "/creator_public/{uid}": {
+      "schema": "CreatorPublicProfile",
+      "description": "Public creator media kit document accessible to brands only when published is true"
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": "BrandInquiry",
+      "description": "Inbound brand collaboration pitch submissions readable exclusively by the recipient creator"
+    },
+    "/brand_private/{uid}/saved_creators/{creatorId}": {
+      "schema": "BrandSavedCreator",
+      "description": "Strictly private saved creator bookmarks and confidential evaluation notes for brand accounts"
+    },
+    "/brand_private/{uid}/shortlists/{shortlistId}": {
+      "schema": "BrandShortlist",
+      "description": "Strictly private named creator shortlists created and owned by brand accounts"
+    },
+    "/feedback/{feedbackId}": {
+      "schema": "FeedbackSubmission",
+      "description": "Beta user feedback and bug submissions"
+    },
+    "/reports/{reportId}": {
+      "schema": "ProfileReport",
+      "description": "Confidential profile moderation reports"
+    }
+  }
+}
