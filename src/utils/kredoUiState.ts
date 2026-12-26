@@ -136,16 +136,10 @@ export function getCustomApiKeyStorageKey(platform: 'youtube' | 'instagram', uid
 }
 
 export function validateRequiredVerificationApiKey(
-  platform: 'youtube' | 'instagram' | 'discord',
-  ytApiKey: string,
-  igApiKey: string
+  _platform: 'youtube' | 'instagram' | 'discord',
+  _ytApiKey: string,
+  _igApiKey: string
 ): string | null {
-  if (platform === 'youtube' && !ytApiKey.trim()) {
-    return 'YouTube Data API v3 key is required. Please enter your API key before verifying.';
-  }
-  if (platform === 'instagram' && !igApiKey.trim()) {
-    return 'Instagram RapidAPI key is required. Please enter your API key before verifying.';
-  }
   return null;
 }
 

@@ -805,7 +805,15 @@ export function KitfolioProvider({ children }: { children: React.ReactNode }) {
     });
 
     try {
-      await addDoc(collection(db, 'inquiries'), payload);
+        const resp = await fetch('/api/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const result = await resp.json().catch(() => null);
+      if (!resp.ok) {
+        throw new Error(result?.error || 'Failed to submit inquiry.');
+      };
       trackUsageMetric('brand_inquiry_submitted');
     } catch (error) {
       logDiagnosticEvent(
