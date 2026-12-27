@@ -569,11 +569,7 @@ export function ConnectPage() {
                     </div>
                   </div>
 
-                  {ch.platform === 'instagram' ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#FEF6EC] border border-[#F2D3A4] text-[#8A5300] font-mono text-[10px] font-semibold">
-                      COMING SOON
-                    </span>
-                  ) : ch.verified ? (
+                  {ch.verified ? (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] assay-stamp font-mono text-[10px] font-semibold">
                       <CheckCircle2 className="w-3 h-3" />
                       VERIFIED
@@ -705,12 +701,6 @@ export function ConnectPage() {
 
               {/* Actions */}
               <div className="flex items-center gap-2 pt-2 border-t border-[#E6E2D8]">
-                {ch.platform === 'instagram' ? (
-                  <div className="flex-1 min-h-[44px] px-4 rounded-[10px] bg-[#FEF6EC] border border-[#F2D3A4] text-[#8A5300] font-body text-[13px] font-semibold inline-flex items-center justify-center gap-2">
-                    <Lock className="w-3.5 h-3.5" />
-                    Official Meta Integration — Coming Soon
-                  </div>
-                ) : (
                 <button
                   type="button"
                   disabled={isBusy}
@@ -732,7 +722,6 @@ export function ConnectPage() {
                     ? 'Re-Sync Live Stats'
                     : 'Verify Ownership'}
                 </button>
-                )}
 
                 {ch.handle && (
                   <button
