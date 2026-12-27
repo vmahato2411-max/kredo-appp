@@ -37,10 +37,6 @@ const adminApp =
 const db = getFirestore(adminApp, 'default');
 const auth = getAuth(adminApp);
 
-const RAPIDAPI_IG_HOST = 'instagram-scraper-stable-api.p.rapidapi.com';
-const RAPIDAPI_IG_BASIC_ENDPOINT = `https://${RAPIDAPI_IG_HOST}/ig_get_fb_profile.php`;
-const RAPIDAPI_IG_V2_ENDPOINT = `https://${RAPIDAPI_IG_HOST}/ig_get_fb_profile_v2.php`;
-
 async function getCachedApiData(platform: string, handle: string) {
   try {
     const cacheKey = `${platform}:${handle.toLowerCase().trim()}`;
@@ -57,12 +53,12 @@ async function getCachedApiData(platform: string, handle: string) {
   return null;
 }
 
-async function setCachedApiData(platform: string, handle: string, apiData: any) {
+async function setCachedApiData(platform: string, handle: string, apiData: any, ttlHours = 24) {
   try {
     const cacheKey = `${platform}:${handle.toLowerCase().trim()}`;
     await db.collection('verification_cache').doc(cacheKey).set({
       apiData,
-      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+      expiresAt: Date.now() + ttlHours * 60 * 60 * 1000,
       updatedAt: new Date().toISOString(),
     });
   } catch (e) {
@@ -318,7 +314,7 @@ app.get('/api/health', (_req, res) => {
     env: {
       firebaseAdmin: Boolean(serviceAccount),
       youtubeKey: Boolean(process.env.YOUTUBE_API_KEY),
-      instagramKey: Boolean(process.env.RAPIDAPI_KEY || process.env.INSTAGRAM_RAPIDAPI_KEY),
+      instagramKey: Boolean(process.env.APIFY_TOKEN),
       appUrl: Boolean(process.env.APP_URL),
     },
   });
@@ -499,9 +495,9 @@ app.post('/api/verify/instagram', async (req, res) => {
     return res.status(400).json({ ok: false, error: 'Please enter a valid Instagram @handle.' });
   }
 
-  const activeKey = String(process.env.RAPIDAPI_KEY || process.env.INSTAGRAM_RAPIDAPI_KEY || '').trim();
+  const activeKey = String(process.env.APIFY_TOKEN || '').trim();
   if (!activeKey) {
-    return res.status(500).json({ ok: false, error: 'Server RAPIDAPI_KEY is not configured.' });
+    return res.status(500).json({ ok: false, error: 'Server APIFY_TOKEN is not configured.' });
   }
 
   const defaultUrl = `https://www.instagram.com/${cleanHandle}`;
@@ -510,21 +506,23 @@ app.post('/api/verify/instagram', async (req, res) => {
     let apiData = await getCachedApiData('instagram', cleanHandle);
 
     if (!apiData) {
-      const callRapid = async (endpoint: string, basic = false) => {
-        const form = new FormData();
-        if (basic) form.append('data', 'basic');
-        form.append('username_or_url', cleanHandle);
-        const r = await fetch(endpoint, {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 45000);
+      let r: Response;
+      let json: any = null;
+      try {
+        r = await fetch('https://api.apify.com/v2/actors/apify~instagram-profile-scraper/run-sync-get-dataset-items?timeout=45', {
           method: 'POST',
-          headers: { 'x-rapidapi-host': RAPIDAPI_IG_HOST, 'x-rapidapi-key': activeKey },
-          body: form,
+          headers: { Authorization: `Bearer ${activeKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ usernames: [cleanHandle] }),
+          signal: controller.signal,
         });
-        const json = await r.json().catch(() => null);
-        return { res: r, data: json };
-      };
+        json = await r.json().catch(() => null);
+      } finally {
+        clearTimeout(timer);
+      }
 
-      const stepA = await callRapid(RAPIDAPI_IG_BASIC_ENDPOINT, true);
-      if (!stepA.res.ok || stepA.res.status === 429 || stepA.res.status === 403 || !stepA.data) {
+      if (r.status === 402 || r.status === 429) {
         return res.json({
           ok: false,
           verified: false,
@@ -533,35 +531,67 @@ app.post('/api/verify/instagram', async (req, res) => {
           channelUrl: defaultUrl,
           followers: '0',
           lastSyncedAt: nowIso,
-          error: 'Instagram API is temporarily unavailable. Please try again later.',
+          error: 'Instagram verification is temporarily unavailable due to provider quota. Please try again later.',
         });
       }
 
-      let data = stepA.data;
-      const mA = extractIgFollowers(data);
-      let liveFollowers = mA.count;
-      let isValidProfile = mA.profileExists;
-
-      if (isValidProfile) {
-        await new Promise((r) => setTimeout(r, 1100));
-        const stepB = await callRapid(RAPIDAPI_IG_V2_ENDPOINT, false).catch(() => null);
-        if (stepB?.res.ok && stepB.data) {
-          data = stepB.data;
-        }
+      if (!r.ok || !Array.isArray(json) || json.length === 0) {
+        const isPrivate = !!(json && (json[0]?.isPrivate || json[0]?.private));
+        return res.json({
+          ok: false,
+          verified: false,
+          platform: 'instagram',
+          handle: `@${cleanHandle}`,
+          channelUrl: defaultUrl,
+          followers: '0',
+          lastSyncedAt: nowIso,
+          error: isPrivate
+            ? `Instagram account @${cleanHandle} is private and cannot be verified.`
+            : `Instagram handle @${cleanHandle} not found or returned empty profile.`,
+        });
       }
 
-      apiData = { data };
-      await setCachedApiData('instagram', cleanHandle, apiData);
+      apiData = { data: json[0] };
+      await setCachedApiData('instagram', cleanHandle, apiData, 72);
     }
 
-    const { data } = apiData;
-    const mA = extractIgFollowers(data);
-    let liveFollowers = mA.count;
-    let isValidProfile = mA.profileExists;
-    let bestStats = extractIgEngagement(data, liveFollowers);
-    const scanA = extractIgBio(data, String(expectedBioCode || ''));
-    let detectedBio = scanA.bioText;
-    let codeMatched = alreadyLocked || scanA.matched;
+    const data = apiData.data;
+    const liveFollowers = Number(data?.followersCount ?? 0);
+    const isValidProfile = Boolean(data && (data?.username || data?.fullName || data?.biography !== undefined || liveFollowers > 0));
+
+    // Engagement from latestPosts
+    const posts: any[] = Array.isArray(data?.latestPosts) ? data.latestPosts : [];
+    let sumLikes = 0;
+    let sumComments = 0;
+    let sumViews = 0;
+    let validPosts = 0;
+    for (const p of posts) {
+      const likes = Number(p?.likesCount ?? 0);
+      const comments = Number(p?.commentsCount ?? 0);
+      const views = Number(p?.videoViewCount ?? 0);
+      if (!Number.isFinite(likes) && !Number.isFinite(comments)) continue;
+      validPosts += 1;
+      if (Number.isFinite(likes) && likes >= 0) sumLikes += likes;
+      if (Number.isFinite(comments) && comments >= 0) sumComments += comments;
+      if (Number.isFinite(views) && views >= 0) sumViews += views;
+    }
+    const engagementRate =
+      validPosts > 0 && liveFollowers > 0
+        ? Number((((sumLikes + sumComments) / (validPosts * liveFollowers)) * 100).toFixed(2))
+        : null;
+
+    const bestStats = {
+      postCount: posts.length,
+      engagementRate,
+      engagementRateLabel: engagementRate !== null ? `${engagementRate}%` : null,
+      postsSampled: validPosts,
+      engagementBasis: 'followers' as const,
+      engagementNote: posts.length === 0 ? 'No public posts yet' : validPosts < 3 ? 'Requires 3+ public posts' : undefined,
+    };
+
+    const scanA = extractIgBio({ biography: data?.biography }, String(expectedBioCode || ''));
+    const detectedBio = String(data?.biography || '');
+    const codeMatched = alreadyLocked || scanA.matched || matchesBioCode(detectedBio, String(expectedBioCode || ''));
 
     if (!isValidProfile) {
       return res.json({
@@ -605,7 +635,8 @@ app.post('/api/verify/instagram', async (req, res) => {
     });
   } catch (error: any) {
     console.error('Verify Instagram error:', error);
-    return res.status(500).json({ ok: false, error: 'Instagram verification failed. Please try again later.' });
+    const msg = error?.name === 'AbortError' ? 'Instagram verification timed out. Please try again.' : 'Instagram verification failed. Please try again later.';
+    return res.status(500).json({ ok: false, error: msg });
   }
 });
 
