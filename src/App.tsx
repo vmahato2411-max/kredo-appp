@@ -1,4 +1,5 @@
 import React from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { AppShell } from './components/AppShell';
 import { AuthSessionBoundary } from './components/AuthSessionBoundary';
 import { BrandPitchDrawer } from './components/BrandPitchDrawer';
@@ -87,6 +88,7 @@ export default function App() {
           <KitfolioProvider>
             <UiProvider>
               <KredoRouter />
+              <Analytics />
             </UiProvider>
           </KitfolioProvider>
         </AuthSessionBoundary>
