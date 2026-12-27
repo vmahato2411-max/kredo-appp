@@ -41,6 +41,35 @@ const RAPIDAPI_IG_HOST = 'instagram-scraper-stable-api.p.rapidapi.com';
 const RAPIDAPI_IG_BASIC_ENDPOINT = `https://${RAPIDAPI_IG_HOST}/ig_get_fb_profile.php`;
 const RAPIDAPI_IG_V2_ENDPOINT = `https://${RAPIDAPI_IG_HOST}/ig_get_fb_profile_v2.php`;
 
+async function getCachedApiData(platform: string, handle: string) {
+  try {
+    const cacheKey = `${platform}:${handle.toLowerCase().trim()}`;
+    const snap = await db.collection('verification_cache').doc(cacheKey).get();
+    if (snap.exists) {
+      const data = snap.data();
+      if (data && data.expiresAt > Date.now()) {
+        return data.apiData;
+      }
+    }
+  } catch (e) {
+    console.error('Cache read error:', e);
+  }
+  return null;
+}
+
+async function setCachedApiData(platform: string, handle: string, apiData: any) {
+  try {
+    const cacheKey = `${platform}:${handle.toLowerCase().trim()}`;
+    await db.collection('verification_cache').doc(cacheKey).set({
+      apiData,
+      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (e) {
+    console.error('Cache write error:', e);
+  }
+}
+
 export const app = express();
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
@@ -289,7 +318,7 @@ app.get('/api/health', (_req, res) => {
     env: {
       firebaseAdmin: Boolean(serviceAccount),
       youtubeKey: Boolean(process.env.YOUTUBE_API_KEY),
-      instagramKey: Boolean(process.env.INSTAGRAM_RAPIDAPI_KEY),
+      instagramKey: Boolean(process.env.RAPIDAPI_KEY || process.env.INSTAGRAM_RAPIDAPI_KEY),
       appUrl: Boolean(process.env.APP_URL),
     },
   });
@@ -299,14 +328,14 @@ app.post('/api/verify/youtube', async (req, res) => {
   const uid = await requireUid(req, res);
   if (!uid) return;
 
-  const { handle, expectedBioCode, apiKey, existingPlatform } = req.body || {};
+  const { handle, expectedBioCode, existingPlatform } = req.body || {};
   const nowIso = new Date().toISOString();
   const lookup = extractYouTubeLookup(String(handle || ''));
   if (!lookup.value) {
     return res.status(400).json({ ok: false, error: 'Please enter a valid YouTube @handle or channel ID.' });
   }
 
-  const activeKey = String(apiKey || '').trim() || String(process.env.YOUTUBE_API_KEY || '').trim();
+  const activeKey = String(process.env.YOUTUBE_API_KEY || '').trim();
   if (!activeKey) {
     return res.status(500).json({ ok: false, error: 'Server YOUTUBE_API_KEY is not configured.' });
   }
@@ -319,29 +348,79 @@ app.post('/api/verify/youtube', async (req, res) => {
 
   try {
     const alreadyLocked = isAlreadyLocked(uid, lookup.lockKey, existingPlatform);
-    const queryParam =
-      lookup.type === 'id'
-        ? `id=${encodeURIComponent(lookup.value)}`
-        : `forHandle=${encodeURIComponent(lookup.value)}`;
 
-    const chRes = await fetch(
-      `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&${queryParam}&key=${encodeURIComponent(activeKey)}`
-    );
-    const chData: any = await chRes.json().catch(() => null);
-    if (!chRes.ok || !chData?.items?.length) {
-      return res.json({
-        ok: false,
-        verified: false,
-        platform: 'youtube',
-        handle: displayHandle,
-        channelUrl: defaultChannelUrl,
-        followers: '0',
-        lastSyncedAt: nowIso,
-        error: chData?.error?.message || `No YouTube channel found for ${displayHandle}.`,
-      });
+    let apiData = await getCachedApiData('youtube', lookup.lockKey);
+
+    if (!apiData) {
+      const queryParam =
+        lookup.type === 'id'
+          ? `id=${encodeURIComponent(lookup.value)}`
+          : `forHandle=${encodeURIComponent(lookup.value)}`;
+
+      const chRes = await fetch(
+        `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&${queryParam}&key=${encodeURIComponent(activeKey)}`
+      );
+      const chData: any = await chRes.json().catch(() => null);
+      if (!chRes.ok || !chData?.items?.length) {
+        return res.json({
+          ok: false,
+          verified: false,
+          platform: 'youtube',
+          handle: displayHandle,
+          channelUrl: defaultChannelUrl,
+          followers: '0',
+          lastSyncedAt: nowIso,
+          error: chData?.error?.message || `No YouTube channel found for ${displayHandle}.`,
+        });
+      }
+
+      const ch = chData.items[0];
+      const uploadsPlaylistId = String(ch?.contentDetails?.relatedPlaylists?.uploads || '').trim();
+
+      let totalViews = 0;
+      let totalLikes = 0;
+      let totalComments = 0;
+      let sampled = 0;
+
+      if (uploadsPlaylistId) {
+        const plRes = await fetch(
+          `https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=10&playlistId=${encodeURIComponent(uploadsPlaylistId)}&key=${encodeURIComponent(activeKey)}`
+        );
+        const plData: any = await plRes.json().catch(() => null);
+        const ids: string[] = Array.isArray(plData?.items)
+          ? plData.items.map((i: any) => String(i?.contentDetails?.videoId || '').trim()).filter(Boolean).slice(0, 10)
+          : [];
+        if (plRes.ok && ids.length > 0) {
+          const vidRes = await fetch(
+            `https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${encodeURIComponent(ids.join(','))}&key=${encodeURIComponent(activeKey)}`
+          );
+          const vidData: any = await vidRes.json().catch(() => null);
+          if (vidRes.ok && Array.isArray(vidData?.items)) {
+            for (const item of vidData.items) {
+              const v = Number(item?.statistics?.viewCount);
+              if (!Number.isFinite(v) || v < 0) continue;
+              sampled += 1;
+              totalViews += v;
+              totalLikes += Math.max(0, Number(item?.statistics?.likeCount || 0));
+              totalComments += Math.max(0, Number(item?.statistics?.commentCount || 0));
+            }
+          }
+        }
+      }
+
+      apiData = {
+        ch,
+        sampled,
+        totalViews,
+        totalLikes,
+        totalComments,
+      };
+
+      await setCachedApiData('youtube', lookup.lockKey, apiData);
     }
 
-    const ch = chData.items[0];
+    const { ch, sampled, totalViews, totalLikes, totalComments } = apiData;
+
     const hiddenSubscriberCount = Boolean(ch?.statistics?.hiddenSubscriberCount);
     const subscribers = hiddenSubscriberCount ? null : Math.max(0, Number(ch?.statistics?.subscriberCount || 0));
     const viewCount = Number(ch?.statistics?.viewCount || 0);
@@ -349,38 +428,6 @@ app.post('/api/verify/youtube', async (req, res) => {
     const description = String(ch?.snippet?.description || '');
     const localizedDesc = String(ch?.snippet?.localized?.description || '');
     const fullDesc = [description, localizedDesc].filter(Boolean).join('\n');
-    const uploadsPlaylistId = String(ch?.contentDetails?.relatedPlaylists?.uploads || '').trim();
-
-    let totalViews = 0;
-    let totalLikes = 0;
-    let totalComments = 0;
-    let sampled = 0;
-
-    if (uploadsPlaylistId) {
-      const plRes = await fetch(
-        `https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=10&playlistId=${encodeURIComponent(uploadsPlaylistId)}&key=${encodeURIComponent(activeKey)}`
-      );
-      const plData: any = await plRes.json().catch(() => null);
-      const ids: string[] = Array.isArray(plData?.items)
-        ? plData.items.map((i: any) => String(i?.contentDetails?.videoId || '').trim()).filter(Boolean).slice(0, 10)
-        : [];
-      if (plRes.ok && ids.length > 0) {
-        const vidRes = await fetch(
-          `https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${encodeURIComponent(ids.join(','))}&key=${encodeURIComponent(activeKey)}`
-        );
-        const vidData: any = await vidRes.json().catch(() => null);
-        if (vidRes.ok && Array.isArray(vidData?.items)) {
-          for (const item of vidData.items) {
-            const v = Number(item?.statistics?.viewCount);
-            if (!Number.isFinite(v) || v < 0) continue;
-            sampled += 1;
-            totalViews += v;
-            totalLikes += Math.max(0, Number(item?.statistics?.likeCount || 0));
-            totalComments += Math.max(0, Number(item?.statistics?.commentCount || 0));
-          }
-        }
-      }
-    }
 
     const avgViewsNum = sampled > 0 ? Math.round(totalViews / sampled) : 0;
     const engagementRate =
@@ -445,71 +492,76 @@ app.post('/api/verify/instagram', async (req, res) => {
   const uid = await requireUid(req, res);
   if (!uid) return;
 
-  const { handle, expectedBioCode, rapidApiKey, existingPlatform } = req.body || {};
+  const { handle, expectedBioCode, existingPlatform } = req.body || {};
   const nowIso = new Date().toISOString();
   const cleanHandle = normalizeSlug(String(handle || ''));
   if (!cleanHandle) {
     return res.status(400).json({ ok: false, error: 'Please enter a valid Instagram @handle.' });
   }
 
-  const activeKey = String(rapidApiKey || '').trim() || String(process.env.INSTAGRAM_RAPIDAPI_KEY || '').trim();
+  const activeKey = String(process.env.RAPIDAPI_KEY || process.env.INSTAGRAM_RAPIDAPI_KEY || '').trim();
   if (!activeKey) {
-    return res.status(500).json({ ok: false, error: 'Server INSTAGRAM_RAPIDAPI_KEY is not configured.' });
+    return res.status(500).json({ ok: false, error: 'Server RAPIDAPI_KEY is not configured.' });
   }
 
   const defaultUrl = `https://www.instagram.com/${cleanHandle}`;
   try {
     const alreadyLocked = isAlreadyLocked(uid, cleanHandle, existingPlatform);
+    let apiData = await getCachedApiData('instagram', cleanHandle);
 
-    const callRapid = async (endpoint: string, basic = false) => {
-      const form = new FormData();
-      if (basic) form.append('data', 'basic');
-      form.append('username_or_url', cleanHandle);
-      const r = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'x-rapidapi-host': RAPIDAPI_IG_HOST, 'x-rapidapi-key': activeKey },
-        body: form,
-      });
-      const json = await r.json().catch(() => null);
-      return { res: r, data: json };
-    };
+    if (!apiData) {
+      const callRapid = async (endpoint: string, basic = false) => {
+        const form = new FormData();
+        if (basic) form.append('data', 'basic');
+        form.append('username_or_url', cleanHandle);
+        const r = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'x-rapidapi-host': RAPIDAPI_IG_HOST, 'x-rapidapi-key': activeKey },
+          body: form,
+        });
+        const json = await r.json().catch(() => null);
+        return { res: r, data: json };
+      };
 
-    const stepA = await callRapid(RAPIDAPI_IG_BASIC_ENDPOINT, true);
-    if (!stepA.res.ok || stepA.res.status === 429 || stepA.res.status === 403 || !stepA.data) {
-      return res.json({
-        ok: false,
-        verified: false,
-        platform: 'instagram',
-        handle: `@${cleanHandle}`,
-        channelUrl: defaultUrl,
-        followers: '0',
-        lastSyncedAt: nowIso,
-        error: `API Error ${stepA.res.status || 'Network'}: ${stepA.data?.message || stepA.data?.error || 'Could not reach Instagram API.'}`,
-      });
+      const stepA = await callRapid(RAPIDAPI_IG_BASIC_ENDPOINT, true);
+      if (!stepA.res.ok || stepA.res.status === 429 || stepA.res.status === 403 || !stepA.data) {
+        return res.json({
+          ok: false,
+          verified: false,
+          platform: 'instagram',
+          handle: `@${cleanHandle}`,
+          channelUrl: defaultUrl,
+          followers: '0',
+          lastSyncedAt: nowIso,
+          error: `API Error ${stepA.res.status || 'Network'}: ${stepA.data?.message || stepA.data?.error || 'Could not reach Instagram API.'}`,
+        });
+      }
+
+      let data = stepA.data;
+      const mA = extractIgFollowers(data);
+      let liveFollowers = mA.count;
+      let isValidProfile = mA.profileExists;
+
+      if (isValidProfile) {
+        await new Promise((r) => setTimeout(r, 1100));
+        const stepB = await callRapid(RAPIDAPI_IG_V2_ENDPOINT, false).catch(() => null);
+        if (stepB?.res.ok && stepB.data) {
+          data = stepB.data;
+        }
+      }
+
+      apiData = { data };
+      await setCachedApiData('instagram', cleanHandle, apiData);
     }
 
-    const mA = extractIgFollowers(stepA.data);
+    const { data } = apiData;
+    const mA = extractIgFollowers(data);
     let liveFollowers = mA.count;
     let isValidProfile = mA.profileExists;
-    let bestStats = extractIgEngagement(stepA.data, liveFollowers);
-    const scanA = extractIgBio(stepA.data, String(expectedBioCode || ''));
+    let bestStats = extractIgEngagement(data, liveFollowers);
+    const scanA = extractIgBio(data, String(expectedBioCode || ''));
     let detectedBio = scanA.bioText;
     let codeMatched = alreadyLocked || scanA.matched;
-
-    if ((!codeMatched || bestStats.engagementRate === null) && isValidProfile) {
-      await new Promise((r) => setTimeout(r, 1100));
-      const stepB = await callRapid(RAPIDAPI_IG_V2_ENDPOINT, false).catch(() => null);
-      if (stepB?.res.ok && stepB.data) {
-        const mB = extractIgFollowers(stepB.data);
-        if (liveFollowers === 0 && mB.count > 0) liveFollowers = mB.count;
-        if (mB.profileExists) isValidProfile = true;
-        const statsB = extractIgEngagement(stepB.data, liveFollowers);
-        if (bestStats.engagementRate === null && statsB.engagementRate !== null) bestStats = statsB;
-        const scanB = extractIgBio(stepB.data, String(expectedBioCode || ''));
-        if (scanB.bioText) detectedBio = scanB.bioText;
-        if (scanB.matched) codeMatched = true;
-      }
-    }
 
     if (!isValidProfile) {
       return res.json({

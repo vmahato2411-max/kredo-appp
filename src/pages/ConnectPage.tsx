@@ -438,7 +438,6 @@ export function ConnectPage() {
           ? await verifyYouTubeHandleWithBioCode({
               handle: liveInput,
               expectedBioCode: activeBioCode,
-              apiKey: ytApiKey.trim(),
               existingPlatform,
               uid: user.uid,
             })
@@ -446,7 +445,6 @@ export function ConnectPage() {
           ? await verifyInstagramHandleWithBioCode({
               handle: liveInput,
               expectedBioCode: activeBioCode,
-              rapidApiKey: igApiKey.trim(),
               existingPlatform,
               uid: user.uid,
             })

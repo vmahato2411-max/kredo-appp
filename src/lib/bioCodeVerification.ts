@@ -625,7 +625,6 @@ async function callServerVerify(
 export async function verifyYouTubeHandleWithBioCode(params: {
   handle: string;
   expectedBioCode: string;
-  apiKey?: string;
   existingPlatform?: Record<string, any> | null;
   uid?: string;
 }): Promise<PlatformVerificationResult> {
@@ -635,7 +634,6 @@ export async function verifyYouTubeHandleWithBioCode(params: {
     {
       handle: params.handle,
       expectedBioCode: params.expectedBioCode,
-      apiKey: (params.apiKey || '').trim() || undefined,
       existingPlatform: params.existingPlatform,
     },
     uid
@@ -645,7 +643,6 @@ export async function verifyYouTubeHandleWithBioCode(params: {
 export async function verifyInstagramHandleWithBioCode(params: {
   handle: string;
   expectedBioCode: string;
-  rapidApiKey?: string;
   existingPlatform?: Record<string, any> | null;
   uid?: string;
 }): Promise<PlatformVerificationResult> {
@@ -655,7 +652,6 @@ export async function verifyInstagramHandleWithBioCode(params: {
     {
       handle: params.handle,
       expectedBioCode: params.expectedBioCode,
-      rapidApiKey: (params.rapidApiKey || '').trim() || undefined,
       existingPlatform: params.existingPlatform,
     },
     uid
