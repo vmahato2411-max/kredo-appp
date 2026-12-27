@@ -533,7 +533,7 @@ app.post('/api/verify/instagram', async (req, res) => {
           channelUrl: defaultUrl,
           followers: '0',
           lastSyncedAt: nowIso,
-          error: `API Error ${stepA.res.status || 'Network'}: ${stepA.data?.message || stepA.data?.error || 'Could not reach Instagram API.'}`,
+          error: 'Instagram API is temporarily unavailable. Please try again later.',
         });
       }
 
@@ -605,7 +605,7 @@ app.post('/api/verify/instagram', async (req, res) => {
     });
   } catch (error: any) {
     console.error('Verify Instagram error:', error);
-    return res.status(500).json({ ok: false, error: error?.message || 'Instagram verification failed.' });
+    return res.status(500).json({ ok: false, error: 'Instagram verification failed. Please try again later.' });
   }
 });
 
