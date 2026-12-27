@@ -1,25 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  BookOpen,
   CheckCircle2,
   Copy,
-  Eye,
-  EyeOff,
-  KeyRound,
   Lock,
   RefreshCw,
   ShieldCheck,
   Unlink,
 } from 'lucide-react';
-import { ApiKeyGuideModal } from '../components/ApiKeyGuideModal';
-import { InlineApiKeyWalkthrough } from '../components/InlineApiKeyWalkthrough';
 import { KredoHallmark } from '../components/KredoLogo';
 import { AuthGateCard } from '../components/AuthGateCard';
 import { EngagementMethodologyTooltip } from '../components/EngagementMethodologyTooltip';
 import { KitOnboardingCard } from '../components/KitOnboardingCard';
 import { PlatformIcon } from '../components/KredoBrand';
-import type { ApiKeyGuideTab } from '../data/apiKeyGuides';
 import { useAuth } from '../context/AuthContext';
 import { useKitfolio } from '../context/KitfolioContext';
 import { useUi } from '../context/UiContext';
@@ -35,10 +28,6 @@ import {
 } from '../lib/bioCodeVerification';
 import { formatSocialChannelUrl } from '../lib/readinessScore';
 import { PlatformConnection } from '../types/kredo';
-import {
-  getCustomApiKeyStorageKey,
-  validateRequiredVerificationApiKey,
-} from '../utils/kredoUiState';
 
 const HANDLE_SWAP_WARNING = 'Handle changed — re-verify ownership to sync and unlock badge';
 
@@ -62,18 +51,6 @@ export function ConnectPage() {
     Record<string, 'saving' | 'saved'>
   >({});
   const [statusById, setStatusById] = useState<Record<string, { tone: 'success' | 'warn' | 'error'; text: string }>>({});
-  const [ytApiKey, setYtApiKey] = useState('');
-  const [igApiKey, setIgApiKey] = useState('');
-  const [showYtKey, setShowYtKey] = useState(false);
-  const [showIgKey, setShowIgKey] = useState(false);
-  const [guideModalState, setGuideModalState] = useState<{
-    tab: ApiKeyGuideTab;
-    stepIndex: number;
-  } | null>(null);
-  const [inlineGuideTab, setInlineGuideTab] = useState<ApiKeyGuideTab>('youtube');
-  const [inlineGuideManualOpen, setInlineGuideManualOpen] = useState<boolean | null>(null);
-  const ytKeyInputRef = useRef<HTMLInputElement | null>(null);
-  const igKeyInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (saveDebounceTimerRef.current !== null) {
@@ -87,17 +64,7 @@ export function ConnectPage() {
 
     if (!user?.uid) {
       setChannels([]);
-      setYtApiKey('');
-      setIgApiKey('');
-      setGuideModalState(null);
-      setInlineGuideManualOpen(null);
       return;
-    }
-    try {
-      setYtApiKey(window.localStorage.getItem(getCustomApiKeyStorageKey('youtube', user.uid)) || '');
-      setIgApiKey(window.localStorage.getItem(getCustomApiKeyStorageKey('instagram', user.uid)) || '');
-    } catch {
-      // ignore
     }
   }, [user?.uid]);
 
@@ -153,23 +120,6 @@ export function ConnectPage() {
       pushToast(activeBioCode, 'info');
     }
   };
-
-  const focusApiKeyField = (platform: 'youtube' | 'instagram') => {
-    setInlineGuideTab(platform);
-    const target = platform === 'youtube' ? ytKeyInputRef.current : igKeyInputRef.current;
-    if (!target) return;
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    window.setTimeout(() => target.focus(), 120);
-  };
-
-  const openGuideModal = (tab: ApiKeyGuideTab, stepIndex = 0) => {
-    setInlineGuideTab(tab);
-    setGuideModalState({ tab, stepIndex });
-  };
-
-  const hasBothKeysEntered = Boolean(ytApiKey.trim() && igApiKey.trim());
-  const isInlineGuideOpen =
-    inlineGuideManualOpen !== null ? inlineGuideManualOpen : !hasBothKeysEntered;
 
   const flushChannelHandleSave = async (targetChannelId?: string): Promise<void> => {
     const currentKit = myKitRef.current;
@@ -246,49 +196,6 @@ export function ConnectPage() {
         err instanceof Error ? err.message : 'Unable to save channel handle.',
         'error'
       );
-    }
-  };
-
-  const handleSaveRequiredKeys = async () => {
-    const cleanYt = ytApiKey.trim();
-    const cleanIg = igApiKey.trim();
-    if (!cleanYt && !cleanIg) {
-      pushToast('Please enter your YouTube Data API v3 key or Instagram RapidAPI key.', 'error');
-      focusApiKeyField('youtube');
-      return;
-    }
-
-    try {
-      const ytStorageKey = getCustomApiKeyStorageKey('youtube', user.uid);
-      const igStorageKey = getCustomApiKeyStorageKey('instagram', user.uid);
-      if (cleanYt) {
-        window.localStorage.setItem(ytStorageKey, cleanYt);
-      } else {
-        window.localStorage.removeItem(ytStorageKey);
-      }
-      if (cleanIg) {
-        window.localStorage.setItem(igStorageKey, cleanIg);
-      } else {
-        window.localStorage.removeItem(igStorageKey);
-      }
-      if (dirtyChannelIdsRef.current.size > 0) {
-        await flushChannelHandleSave();
-      }
-      pushToast('Required verification API keys saved to this browser.');
-    } catch {
-      pushToast('Unable to save API keys to browser storage.', 'error');
-    }
-  };
-
-  const handleClearSavedKeys = () => {
-    setYtApiKey('');
-    setIgApiKey('');
-    try {
-      window.localStorage.removeItem(getCustomApiKeyStorageKey('youtube', user.uid));
-      window.localStorage.removeItem(getCustomApiKeyStorageKey('instagram', user.uid));
-      pushToast('Saved verification API keys cleared.', 'info');
-    } catch {
-      pushToast('Unable to clear saved API keys.', 'error');
     }
   };
 
@@ -377,43 +284,6 @@ export function ConnectPage() {
       }));
       pointerActionChannelRef.current = null;
       return;
-    }
-
-    const missingKeyError = validateRequiredVerificationApiKey(
-      channel.platform,
-      ytApiKey,
-      igApiKey
-    );
-    if (missingKeyError) {
-      if (dirtyChannelIdsRef.current.has(channel.id)) {
-        await flushChannelHandleSave(channel.id);
-      }
-      setStatusById((prev) => ({
-        ...prev,
-        [channel.id]: { tone: 'error', text: missingKeyError },
-      }));
-      pushToast(missingKeyError, 'error');
-      if (channel.platform === 'youtube' || channel.platform === 'instagram') {
-        focusApiKeyField(channel.platform);
-      }
-      pointerActionChannelRef.current = null;
-      return;
-    }
-
-    try {
-      if (channel.platform === 'youtube' && ytApiKey.trim()) {
-        window.localStorage.setItem(
-          getCustomApiKeyStorageKey('youtube', user.uid),
-          ytApiKey.trim()
-        );
-      } else if (channel.platform === 'instagram' && igApiKey.trim()) {
-        window.localStorage.setItem(
-          getCustomApiKeyStorageKey('instagram', user.uid),
-          igApiKey.trim()
-        );
-      }
-    } catch {
-      // ignore storage errors
     }
 
     setVerifyingId(channel.id);
@@ -672,204 +542,6 @@ export function ConnectPage() {
         </div>
       </section>
 
-      {/* Compulsory Verification API Keys Panel (Always Visible) */}
-      <section className="assay-card p-6 sm:p-7 space-y-5">
-        <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4 pb-4 border-b border-[#E6E2D8]">
-          <div className="flex items-start gap-3">
-            <span className="w-10 h-10 rounded-[10px] assay-inset flex items-center justify-center shrink-0">
-              <KeyRound className="w-4 h-4 text-[#0E6B4B]" />
-            </span>
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-serif text-[24px] leading-none text-[#111214]">
-                  Required Verification API Keys
-                </h2>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[#FEF3F2] border border-[#FECDCA] text-[#B42318] font-mono text-[10px] uppercase tracking-[0.1em] font-semibold">
-                  Compulsory
-                </span>
-              </div>
-              <p className="font-body text-[13px] text-[#5C5E63] leading-relaxed">
-                You must enter your own YouTube Data API v3 key and Instagram RapidAPI key to verify
-                ownership and fetch live metrics (stored locally per account). Discord invites use the
-                public invite endpoint and need no key.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => openGuideModal('youtube', 0)}
-              className="min-h-[38px] px-3.5 rounded-[8px] bg-[#EEF5F1] border border-[#0E6B4B]/35 hover:border-[#0E6B4B] text-[#0E6B4B] font-body text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              YouTube Guide (9 Photos)
-            </button>
-            <button
-              type="button"
-              onClick={() => openGuideModal('instagram', 0)}
-              className="min-h-[38px] px-3.5 rounded-[8px] bg-[#FFFFFF] border border-[#D4CEC2] hover:border-[#111214] text-[#111214] font-body text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-[#0E6B4B]" />
-              Instagram Guide (3 Steps)
-            </button>
-            <span
-              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] font-mono text-[10px] uppercase tracking-[0.1em] font-semibold ${
-                ytApiKey.trim() && igApiKey.trim()
-                  ? 'assay-stamp'
-                  : 'bg-[#FEF3F2] border border-[#FECDCA] text-[#B42318]'
-              }`}
-            >
-              {[ytApiKey.trim(), igApiKey.trim()].filter(Boolean).length}/2 Keys Entered
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <label
-                  htmlFor="yt-required-api-key"
-                  className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#111214] font-semibold"
-                >
-                  YouTube Data API v3 Key <span className="text-[#B42318]">*</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => openGuideModal('youtube', 0)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#EEF5F1] border border-[#0E6B4B]/30 hover:border-[#0E6B4B] font-mono text-[11px] font-semibold text-[#0E6B4B] whitespace-nowrap cursor-pointer"
-                >
-                  <BookOpen className="w-3 h-3" />
-                  Visual Guide · 9 Photos
-                </button>
-              </div>
-              <span
-                className={`px-2 py-0.5 rounded-[4px] font-mono text-[9px] uppercase tracking-[0.1em] font-semibold ${
-                  ytApiKey.trim()
-                    ? 'assay-stamp'
-                    : 'bg-[#FEF3F2] border border-[#FECDCA] text-[#B42318]'
-                }`}
-              >
-                {ytApiKey.trim() ? 'Ready' : 'Required'}
-              </span>
-            </div>
-            <div className="relative">
-              <input
-                ref={ytKeyInputRef}
-                id="yt-required-api-key"
-                type={showYtKey ? 'text' : 'password'}
-                required
-                aria-required="true"
-                value={ytApiKey}
-                onChange={(e) => setYtApiKey(e.target.value)}
-                onFocus={() => setInlineGuideTab('youtube')}
-                placeholder="AIza... (Required to verify YouTube)"
-                className="w-full min-h-[44px] pl-3.5 pr-11 assay-input font-mono text-[12px]"
-              />
-              <button
-                type="button"
-                onClick={() => setShowYtKey((v) => !v)}
-                aria-label={showYtKey ? 'Hide YouTube API key' : 'Show YouTube API key'}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] rounded-[8px] flex items-center justify-center text-[#5C5E63] hover:text-[#111214] cursor-pointer"
-              >
-                {showYtKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-            <p className="font-mono text-[10px] text-[#686A70]">
-              Google Cloud Console → YouTube Data API v3
-            </p>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <label
-                  htmlFor="ig-required-api-key"
-                  className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#111214] font-semibold"
-                >
-                  Instagram RapidAPI Key <span className="text-[#B42318]">*</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => openGuideModal('instagram', 0)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#EEF5F1] border border-[#0E6B4B]/30 hover:border-[#0E6B4B] font-mono text-[11px] font-semibold text-[#0E6B4B] whitespace-nowrap cursor-pointer"
-                >
-                  <BookOpen className="w-3 h-3" />
-                  Visual Guide · 3 Steps
-                </button>
-              </div>
-              <span
-                className={`px-2 py-0.5 rounded-[4px] font-mono text-[9px] uppercase tracking-[0.1em] font-semibold ${
-                  igApiKey.trim()
-                    ? 'assay-stamp'
-                    : 'bg-[#FEF3F2] border border-[#FECDCA] text-[#B42318]'
-                }`}
-              >
-                {igApiKey.trim() ? 'Ready' : 'Required'}
-              </span>
-            </div>
-            <div className="relative">
-              <input
-                ref={igKeyInputRef}
-                id="ig-required-api-key"
-                type={showIgKey ? 'text' : 'password'}
-                required
-                aria-required="true"
-                value={igApiKey}
-                onChange={(e) => setIgApiKey(e.target.value)}
-                onFocus={() => setInlineGuideTab('instagram')}
-                placeholder="RapidAPI key (Required to verify Instagram)"
-                className="w-full min-h-[44px] pl-3.5 pr-11 assay-input font-mono text-[12px]"
-              />
-              <button
-                type="button"
-                onClick={() => setShowIgKey((v) => !v)}
-                aria-label={showIgKey ? 'Hide Instagram API key' : 'Show Instagram API key'}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] rounded-[8px] flex items-center justify-center text-[#5C5E63] hover:text-[#111214] cursor-pointer"
-              >
-                {showIgKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-            <p className="font-mono text-[10px] text-[#686A70]">
-              RapidAPI → instagram-scraper-stable-api
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <p className="font-mono text-[11px] text-[#686A70]">
-            Keys never leave your browser except in direct verification API requests.
-          </p>
-          <div className="flex items-center gap-2">
-            {(ytApiKey.trim() || igApiKey.trim()) && (
-              <button
-                type="button"
-                onClick={handleClearSavedKeys}
-                className="min-h-[44px] px-4 rounded-[10px] bg-[#FFFFFF] border border-[#D4CEC2] hover:border-[#B42318] text-[#5C5E63] hover:text-[#B42318] font-body text-[13px] font-medium cursor-pointer"
-              >
-                Clear Keys
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleSaveRequiredKeys}
-              className="min-h-[44px] px-5 rounded-[10px] bg-[#111214] hover:bg-[#232529] text-[#FAF8F5] font-body text-[13px] font-semibold cursor-pointer"
-            >
-              Save Required API Keys
-            </button>
-          </div>
-        </div>
-
-        <InlineApiKeyWalkthrough
-          isOpen={isInlineGuideOpen}
-          onToggle={() => setInlineGuideManualOpen(!isInlineGuideOpen)}
-          activeTab={inlineGuideTab}
-          onTabChange={setInlineGuideTab}
-          onOpenFullGuide={openGuideModal}
-        />
-      </section>
-
       {/* 3 Channel Cards */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {channels.map((ch) => {
@@ -1008,70 +680,6 @@ export function ConnectPage() {
                   </p>
                 </div>
 
-                {/* Required API Key Status */}
-                {ch.platform === 'discord' ? (
-                  <div className="rounded-[10px] bg-[#FAF8F5] border border-[#E6E2D8] px-3 py-2 font-mono text-[10px] text-[#5C5E63]">
-                    No API key needed · Uses public Discord invite endpoint
-                  </div>
-                ) : (ch.platform === 'youtube' ? Boolean(ytApiKey.trim()) : Boolean(igApiKey.trim())) ? (
-                  <div className="rounded-[10px] bg-[#EEF5F1] border border-[#0E6B4B]/25 px-3 py-2 font-mono text-[10px] text-[#0E6B4B] flex items-center justify-between gap-2">
-                    <span>
-                      {ch.platform === 'youtube'
-                        ? 'YouTube Data API v3 key ready'
-                        : 'Instagram RapidAPI key ready'}
-                    </span>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openGuideModal(ch.platform === 'youtube' ? 'youtube' : 'instagram', 0)
-                        }
-                        className="underline cursor-pointer"
-                      >
-                        Guide
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          focusApiKeyField(ch.platform === 'youtube' ? 'youtube' : 'instagram')
-                        }
-                        className="underline cursor-pointer"
-                      >
-                        Edit
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-[10px] bg-[#FEF3F2] border border-[#FECDCA] px-3 py-2.5 space-y-2">
-                    <p className="font-mono text-[10px] text-[#B42318]">
-                      Required: Enter{' '}
-                      {ch.platform === 'youtube' ? 'YouTube Data API v3' : 'Instagram RapidAPI'} key
-                      above before verifying
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          focusApiKeyField(ch.platform === 'youtube' ? 'youtube' : 'instagram')
-                        }
-                        className="px-2.5 py-1 rounded-[6px] bg-[#FFFFFF] border border-[#FECDCA] hover:border-[#B42318] font-mono text-[10px] font-semibold text-[#B42318] whitespace-nowrap cursor-pointer"
-                      >
-                        Enter Key →
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openGuideModal(ch.platform === 'youtube' ? 'youtube' : 'instagram', 0)
-                        }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#EEF5F1] border border-[#0E6B4B]/30 hover:border-[#0E6B4B] font-mono text-[10px] font-semibold text-[#0E6B4B] whitespace-nowrap cursor-pointer"
-                      >
-                        <BookOpen className="w-3 h-3" />
-                        See Visual Guide
-                      </button>
-                    </div>
-                  </div>
-                )}
-
                 {cardStatus && (
                   <div
                     role="status"
@@ -1141,12 +749,6 @@ export function ConnectPage() {
         })}
       </section>
 
-      <ApiKeyGuideModal
-        isOpen={guideModalState !== null}
-        initialTab={guideModalState?.tab ?? 'youtube'}
-        initialStepIndex={guideModalState?.stepIndex ?? 0}
-        onClose={() => setGuideModalState(null)}
-      />
     </div>
   );
 }

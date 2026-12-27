@@ -1,11 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  getCustomApiKeyStorageKey,
   looksLikeFirebaseUid,
   normalizeKfBioCode,
   parseRoute,
-  validateRequiredVerificationApiKey,
 } from './kredoUiState';
 
 test('parseRoute resolves all flagship Kredo paths accurately', () => {
@@ -40,22 +38,6 @@ test('parseRoute resolves all flagship Kredo paths accurately', () => {
   assert.deepEqual(parseRoute('/about'), { name: 'about' });
   assert.deepEqual(parseRoute('/contact'), { name: 'contact' });
   assert.deepEqual(parseRoute('/pricing'), { name: 'pricing' });
-});
-
-test('getCustomApiKeyStorageKey formats per-UID localStorage keys as specified', () => {
-  assert.equal(getCustomApiKeyStorageKey('youtube', 'uid123'), 'kitfolio_yt_custom_key_uid123');
-  assert.equal(getCustomApiKeyStorageKey('instagram', 'uid123'), 'kitfolio_ig_rapidapi_key_uid123');
-});
-
-test('validateRequiredVerificationApiKey enforces compulsory keys for YouTube and Instagram', () => {
-  assert.match(validateRequiredVerificationApiKey('youtube', '', '') || '', /YouTube Data API v3 key is required/);
-  assert.match(validateRequiredVerificationApiKey('youtube', '   ', 'ig-key') || '', /YouTube Data API v3 key is required/);
-  assert.equal(validateRequiredVerificationApiKey('youtube', 'AIza123', ''), null);
-
-  assert.match(validateRequiredVerificationApiKey('instagram', 'AIza123', '') || '', /Instagram RapidAPI key is required/);
-  assert.equal(validateRequiredVerificationApiKey('instagram', '', 'rapid-123'), null);
-
-  assert.equal(validateRequiredVerificationApiKey('discord', '', ''), null);
 });
 
 test('looksLikeFirebaseUid detects raw Firebase UIDs while allowing real creator handles', () => {

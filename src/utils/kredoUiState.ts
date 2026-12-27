@@ -129,20 +129,6 @@ export function normalizeKfBioCode(rawCode: unknown, fallbackCode: string): stri
   return fallbackCode;
 }
 
-export function getCustomApiKeyStorageKey(platform: 'youtube' | 'instagram', uid: string): string {
-  return platform === 'youtube'
-    ? `kitfolio_yt_custom_key_${uid}`
-    : `kitfolio_ig_rapidapi_key_${uid}`;
-}
-
-export function validateRequiredVerificationApiKey(
-  _platform: 'youtube' | 'instagram' | 'discord',
-  _ytApiKey: string,
-  _igApiKey: string
-): string | null {
-  return null;
-}
-
 export function loadSectionVisibility(kitId: string): SectionVisibility {
   try {
     const raw = window.localStorage.getItem(`kredo_section_vis_${kitId}`);
